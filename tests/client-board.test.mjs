@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { load } from "./load.mjs";
 const { age, assign, canAssign, github, ledger, move } = load("../client/board.ts");
 
+const { grouping } = load("../client/groups.ts");
+
 const item = (id, status, day, fields = {}) => ({
   id, status, projectId: "patch", title: id, revision: 4, history: [],
   createdAt: `2026-12-0${day}T00:00:00Z`, updatedAt: `2026-12-0${day}T01:00:00Z`, ...fields,
@@ -30,6 +32,36 @@ test("inbox shows only decisions and reviews with urgent questions first", () =>
   assert.deepEqual(ids(ledger(board, null, "done", "").done), ["merged", "closed"]);
   assert.deepEqual(view.counts, { inbox: 4, decision: 3, working: 1, watching: 1, todo: 1, done: 2, activity: 2 });
   assert.equal(view.decisions.get("patch"), 3);
+});
+
+test("inbox headings count reviews separately from decisions within a project", () => {
+  const view = ledger(board, "patch", "inbox", "");
+  assert.deepEqual(grouping(view.live, "inbox", false, view.counts), [
+    { heading: "3 decisions", last: false },
+    { heading: null, last: false },
+    { heading: null, last: true },
+    { heading: "1 to review", last: true },
+  ]);
+  const empty = ledger(board, "pi-rust", "inbox", "");
+  assert.deepEqual(grouping(empty.live, "inbox", false, empty.counts), []);
+});
+
+test("search groups handled items apart from open matches", () => {
+  const view = ledger(board, null, "activity", "patch");
+  const rows = grouping([...view.live, ...view.done], "activity", true, view.counts);
+  assert.deepEqual(rows.filter(row => row.heading).map(row => row.heading), ["Results", "Handled"]);
+  assert.equal(rows[view.live.length - 1].last, true);
+  assert.equal(rows.at(-1).last, true);
+});
+
+test("activity sections use event dates rather than item dates", () => {
+  const view = ledger(board, null, "activity", "");
+  const now = new Date(2026, 11, 8, 15);
+  view.live[0].event = { ...view.live[0].event, at: now.toISOString() };
+  assert.deepEqual(grouping(view.live, "activity", false, view.counts, now), [
+    { heading: "Today", last: true },
+    { heading: "Past 7 days", last: true },
+  ]);
 });
 
 test("an empty inbox never auto-selects completed work", () => {

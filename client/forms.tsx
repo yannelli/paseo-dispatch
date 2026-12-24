@@ -3,6 +3,7 @@ import { useContext, useState, type ReactNode } from "react";
 import { View } from "react-native";
 import type { Board, Item } from "../shared/dispatch";
 import { category, priority } from "../shared/visuals";
+import { subject } from "./brief";
 import { assign } from "./board";
 import { MarkIcon, SymbolIcon } from "./marks";
 import { priorities, symbols } from "./symbols";
@@ -36,7 +37,7 @@ export function Assignment({ item, note, actions, close, onSaved, setNote }: Com
   const visible = available.filter(agent => agent.name.toLowerCase().includes(filter.trim().toLowerCase()));
   const selected = visible.find(agent => agent.id === chosen);
   return <Form title="Assign to agent" actions={actions} close={close}>
-    <Ink lines={2} style={{ fontWeight: "600" }}>{item.title}</Ink>
+    <Ink lines={2} style={{ fontWeight: "600" }}>{subject(item.title)}</Ink>
     {candidates.isError || candidates.isPaused
       ? <Warning message="Couldn’t load agents." retry={() => void candidates.refetch()} />
       : candidates.isFetching ? <Ink muted>Loading agents…</Ink>

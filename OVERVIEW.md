@@ -1,6 +1,6 @@
 # Dispatch
 
-Open Dispatch from the sidebar or Command Center. The inbox puts risky or ambiguous decisions first. Search across projects, add a task, assign it, or mark it handled. Handling a row only updates Dispatch.
+Open Dispatch from the sidebar or Command Center. The inbox puts risky or ambiguous decisions first. Search across projects, add a task, assign it, or mark it handled. Mark handled (Done on phones) only updates Dispatch.
 
 ## Project access
 
@@ -12,7 +12,7 @@ Add other projects with an existing absolute folder inside your workspace. Folde
 
 ## Icons
 
-Open the palette beside the project filters. Automatic uses Paseo’s icon for a matching project folder on this host, including favicons and logos found in the checkout. Dispatch does not fetch websites or GitHub images. Choose a preset or enter a custom SVG path and hex color. Saving Automatic clears any override and agent fallback.
+Select Project settings beside the project filters, then Project icons. Automatic uses Paseo’s icon for a matching project folder on this host, including favicons and logos found in the checkout. Dispatch does not fetch websites or GitHub images. Choose a preset or enter a custom SVG path and hex color. Saving Automatic clears any override and agent fallback.
 
 Add task → Category and priority sets optional labels. High priority sorts first within each group. Risk decisions still come first. Search accepts categories, priorities and types.
 

@@ -1,11 +1,12 @@
-import { ScrollView } from "@getpaseo/plugin/client/ui";
+import { Icon, ScrollView } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
 import { View } from "react-native";
 import type { Item, Project } from "../shared/dispatch";
 import { ProjectMark, TaskLabels } from "./marks";
 import { age, canAssign, github, move, type Move } from "./board";
-import { location, recommendation, subject } from "./brief";
+import { location, subject } from "./brief";
 import { Assignment, type Actions } from "./forms";
+import { RecordDetails, Review } from "./review";
 import { Button, Field, Ink, Warning, fill, row, useUI } from "./ui";
 import { openExternal } from "./web";
 
@@ -16,23 +17,22 @@ type Props = {
 };
 
 export function Details({ item, project, actions, width, advance, back, patchStale, pin, assigning, setAssigning }: Props) {
-  const { c, meta, lg, content, phone, host, navigation } = useUI();
+  const { tone, sm, meta, lg, content, phone, host, navigation } = useUI();
   const [draft, setDraft] = useState("");
   const [revision, setRevision] = useState(item.revision);
   const [linkFailed, setLinkFailed] = useState(false);
-  const [showSource, setShowSource] = useState(false);
+  const [writing, setWriting] = useState(false);
   const stale = (draft.length > 0 || assigning) && revision !== item.revision;
   const disabled = actions.disabled || stale;
   const assignable = canAssign(item, patchStale);
   const working = item.status === "working";
   const settled = item.status === "done";
-  const padding = phone ? 16 : width < 600 ? 24 : 32;
+  const padding = phone ? 18 : width < 600 ? 24 : 32;
   const { agentId, url } = item;
+  const link = github(url);
   const title = subject(item.title);
-  const advice = item.review && recommendation(item.summary);
-  const history = item.history.filter((event, index) => index !== item.history.length - 1 ||
-    (event.text !== item.summary && event.text !== item.question));
-  const wide = width >= 960;
+  const noteOpen = !!item.question || writing || !!draft;
+  const showSummary = !item.review && !!item.summary && item.summary !== item.question && item.summary !== item.title;
   function edit(text: string) {
     if (!draft && !assigning) {
       pin();
@@ -58,127 +58,90 @@ export function Details({ item, project, actions, width, advance, back, patchSta
       setLinkFailed(true);
     });
   }
-  const facts = <View style={{ gap: 12, width: wide ? 224 : undefined }}>
-    {[
-      ["Owner", item.owner || (item.status === "todo" ? "You" : "—")],
-      ["Created", new Date(item.createdAt).toLocaleDateString()],
-      ["Updated", new Date(item.updatedAt).toLocaleString()],
-    ].map(([label, value]) => <View key={label} style={{ ...row, gap: 12 }}>
-      <Ink muted style={{ fontSize: meta }}>{label}</Ink>
-      <Ink style={{ flex: 1, fontSize: meta, textAlign: "right" }}>{value}</Ink>
-    </View>)}
+  const sourceLink = link && <Button label={item.kind === "pr" ? "Open PR" : "GitHub"} icon="ExternalLink"
+    small={phone} primary={!settled && !item.question} outlined={settled || !!item.question} onPress={open} />;
+  const buttons = <View style={{ ...row, flexWrap: "wrap", gap: 8, justifyContent: phone ? "center" : "flex-start" }}>
+    {!item.question && sourceLink}
+    {settled ? <Button primary label="Reopen" icon="RotateCcw" disabled={disabled}
+      onPress={() => change(item.kind === "todo" ? "todo" : "inbox")} />
+      : <>
+        {assignable && <Button primary={!link || !!item.question} tonal={link && !item.question} small={phone}
+          label={item.question ? "Reply & assign" : "Assign"} icon="Send" disabled={disabled} onPress={start} />}
+        <Button primary={!assignable && !link} outlined={assignable || link} small={phone}
+          label={phone ? "Done" : "Mark handled"} icon="Check" disabled={disabled} onPress={() => change("done")} />
+        {item.question && sourceLink}
+      </>}
   </View>;
-  const mine = item.status === "todo";
+  const extras = !item.question && <>
+    {!settled && <Button label={writing ? "Hide note" : "Add note"} icon={writing ? "ChevronUp" : "Pencil"}
+      disabled={actions.pending || !!draft} onPress={() => setWriting(!writing)} />}
+    {agentId && navigation && <Button label="Open agent" icon="ArrowUpRight"
+      onPress={() => navigation.openAgent({ agentId, serverId: host.id })} />}
+  </>;
   return <View style={fill}>
-    {back && <View style={{ ...row, paddingHorizontal: 8 }}>
-      <Button label="Back to list" icon="ChevronLeft" onPress={back} disabled={actions.pending} />
-    </View>}
+    <View style={{ ...row, paddingHorizontal: phone ? 8 : 18, minHeight: 60, gap: 6,
+      borderBottomWidth: 1, borderColor: tone.divider }}>
+      {back ? <Button label="Back to list" icon="ArrowLeft" iconOnly onPress={back} disabled={actions.pending} />
+        : <View style={fill}><TaskLabels item={item} /></View>}
+      {back && <View style={fill} />}
+      {!settled && item.status !== "todo" && <Button label="Move to tasks" icon="ListPlus" small
+        disabled={disabled} onPress={() => change("todo")} />}
+      {!settled && item.status !== "watching" && <Button label="Watch" small icon="Clock"
+        disabled={disabled} onPress={() => change("watching")} />}
+    </View>
     <ScrollView style={fill} keyboardShouldPersistTaps="handled" contentContainerStyle={{
-      padding, gap: 32, flexDirection: wide ? "row" : "column", alignItems: "flex-start",
+      padding, alignItems: "center", paddingBottom: 32,
     }}>
-      <View style={{ width: "100%", maxWidth: 680, flexShrink: 1, gap: 18 }}>
-        <View style={{ gap: 6 }}>
+      <View style={{ width: "100%", maxWidth: 740, gap: 22 }}>
+        <View style={{ gap: 12 }}>
+          {back && <TaskLabels item={item} />}
+          <Ink heading={back ? 1 : 2} style={{ fontSize: Math.max(lg, phone ? 24 : 28),
+            letterSpacing: -0.55, fontWeight: "600" }}>{title}</Ink>
           <View style={{ ...row, gap: 8 }}>
-            {project && <ProjectMark project={project} />}
-            <Ink muted style={{ flex: 1, fontSize: meta }}>{location(item, project?.name ?? item.projectId)}  ·  {age(item.updatedAt)}</Ink>
-            {github(url) && <Button label="GitHub" small icon="ExternalLink" onPress={open} />}
+            {project && <ProjectMark project={project} size={18} />}
+            <Ink muted style={{ fontSize: sm, flexShrink: 1 }}>{location(item, project?.name ?? item.projectId)}</Ink>
+            <Ink muted style={{ fontSize: meta }}>·  {age(item.updatedAt)}</Ink>
           </View>
           {linkFailed && <Warning message="Couldn’t open GitHub." retry={open} />}
-          <Ink style={{ fontSize: Math.max(lg, content + 4), fontWeight: "600" }}>{title}</Ink>
-          <TaskLabels item={item} />
-          {item.question && <Ink style={{ fontSize: content, lineHeight: Math.round(content * 1.5) }}>{item.question}</Ink>}
         </View>
-        {!settled && <View style={{ gap: 6 }}>
-          <View style={{ ...row, borderWidth: 1, borderColor: c.border, borderRadius: 7, padding: 2 }}>
-            <Button label="Mine" icon="UserRound" expand small selected={mine} disabled={disabled || mine}
-              onPress={() => change("todo")} />
-            <Button label="Agent" icon="Bot" expand small selected={working}
-              disabled={disabled || !assignable} onPress={start} />
-            <Button label="Watch" icon="Clock" expand small selected={item.status === "watching"}
-              disabled={disabled || item.status === "watching"} onPress={() => change("watching")} />
+        {item.question && <View style={{ backgroundColor: tone.subtle, padding: 18, gap: 10, borderRadius: 20 }}>
+          <View style={{ ...row, gap: 9 }}>
+            <Icon name="Bot" size={20} color={tone.primary} />
+            <Ink style={{ fontWeight: "600", flex: 1 }}>{item.owner || "Agent"}</Ink>
+            {agentId && navigation && <Button label="Open agent" iconOnly icon="ArrowUpRight"
+              onPress={() => navigation.openAgent({ agentId, serverId: host.id })} />}
           </View>
-          {working && <Ink muted style={{ fontSize: meta }}>Choose Mine to reassign. This won’t stop the agent.</Ink>}
-          {item.source === "patch" && patchStale &&
-            <Ink style={{ fontSize: meta, color: c.statusWarning }}>Waiting for a current Patch report to assign.</Ink>}
+          <Ink style={{ fontSize: Math.max(17, content), lineHeight: Math.max(25, content * 1.5) }}>{item.question}</Ink>
         </View>}
-        {agentId && navigation && <Button label="Open agent" icon="ArrowUpRight" outlined
-          onPress={() => navigation.openAgent({ agentId, serverId: host.id })} />}
-        {item.review ? <Review review={item.review} summary={item.summary} advice={advice} />
-          : !!item.summary && item.summary !== item.question && item.summary !== item.title &&
-            <Ink style={{ fontSize: content, lineHeight: Math.round(content * 1.5) }}>{item.summary}</Ink>}
-        {!item.ref && title !== item.title && <Ink>{item.title}</Ink>}
-        {!wide && !item.ref && facts}
-        {!settled && <View style={{ gap: 8 }}>
-          <Ink style={{ fontWeight: "600" }}>{item.status === "decision" ? "Your answer" : "Note"}</Ink>
+        {item.review && <Review review={item.review} summary={item.summary} />}
+        {showSummary && <Ink style={{ fontSize: content, lineHeight: Math.round(content * 1.55) }}>{item.summary}</Ink>}
+        {working && <Ink muted>Move to tasks to reassign. This won’t stop the agent.</Ink>}
+        {!settled && item.source === "patch" && patchStale &&
+          <Warning message="Refresh Patch before assigning." />}
+        {!settled && noteOpen && <View style={{ gap: 8 }}>
           <Field value={draft} onChangeText={edit} maxLength={240} editable={!actions.pending}
-            accessibilityLabel="Note" placeholder="Reply or add a next step" />
-          <View style={{ ...row, gap: 8 }}>
-            <Ink muted style={{ flex: 1, fontSize: meta }}>{draft ? `${draft.length}/240` : "Attach to an action or save here."}</Ink>
-            <Button label="Save note" outlined disabled={disabled || !draft.trim()}
+            autoFocus={writing && !item.question} accessibilityLabel="Note"
+            placeholder={item.question ? "Your answer" : "Add a note"} />
+          {!!draft && <View style={{ ...row, gap: 8 }}>
+            <Ink muted style={{ flex: 1, fontSize: meta }}>{draft.length}/240</Ink>
+            <Button label="Save note" link disabled={disabled || !draft.trim()}
               onPress={() => actions.save({ action: "note", id: item.id, revision: item.revision,
-                note: draft.trim() }, () => setDraft(""))} />
-          </View>
+                note: draft.trim() }, () => { setDraft(""); setWriting(false); })} />
+          </View>}
         </View>}
-        {item.ref && <View style={{ gap: 12 }}>
-          <Button label={showSource ? "Hide source" : "Source details"} icon={showSource ? "ChevronUp" : "ChevronDown"}
-            onPress={() => setShowSource(!showSource)} />
-          {showSource && <>
-            <Ink muted>{item.ref}</Ink>
-            <Ink>{item.title}</Ink>
-            {!wide && facts}
-          </>}
-        </View>}
-        {!!history.length && <View>
-          <Ink style={{ fontWeight: "600", marginBottom: 8 }}>History</Ink>
-          {history.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).map((event, index) =>
-            <View key={event.at + index} style={{ gap: 4, paddingVertical: 10, borderTopWidth: 1, borderColor: c.border }}>
-              <View style={{ ...row, gap: 8 }}>
-                <Ink style={{ flex: 1, fontWeight: "500" }}>{event.actor}</Ink>
-                <Ink style={{ fontSize: meta }} muted>{new Date(event.at).toLocaleString()}</Ink>
-              </View>
-              <Ink>{event.text}</Ink>
-            </View>)}
-        </View>}
+        {stale && <Warning message="This item changed. Review it before saving." retry={() => setRevision(item.revision)} />}
+        {actions.error && !assigning && <Warning message={actions.error} />}
+        {!phone && buttons}
+        <RecordDetails item={item} extras={extras} />
       </View>
-      {wide && facts}
     </ScrollView>
-    {stale && <Warning message="This item changed. Review it before saving." retry={() => setRevision(item.revision)} />}
-    {actions.error && !assigning && <Warning message={actions.error} />}
-    <View style={{ ...row, gap: 8, minHeight: phone ? 64 : 56, paddingHorizontal: padding,
-      paddingVertical: 8, borderTopWidth: 1, borderColor: c.border }}>
-      {settled ? <Button primary label="Reopen" icon="RotateCcw" disabled={disabled}
-        onPress={() => change(item.kind === "todo" ? "todo" : "inbox")} />
-        : <>
-          {assignable && <Button primary label={item.question ? "Reply & assign" : "Assign"} icon="Send" disabled={disabled} onPress={start} />}
-          <Button outlined label="Mark handled" icon="Check" disabled={disabled} onPress={() => change("done")} />
-        </>}
-      {actions.pending && <Ink muted style={{ fontSize: meta }}>Saving…</Ink>}
-    </View>
-    {assigning && <Assignment item={item} actions={{ ...actions, disabled,
-      error: stale ? "This item changed. Cancel and review it." : actions.error }}
+    {phone && <View style={{ borderTopWidth: 1, borderColor: tone.divider, paddingHorizontal: 8, paddingVertical: 12 }}>
+      {buttons}
+    </View>}
+    {assigning && <Assignment item={item} actions={{ ...actions, disabled: disabled || !assignable,
+      error: stale ? "This item changed. Cancel and review it."
+        : !assignable ? "Assignment unavailable. Cancel and refresh." : actions.error }}
       note={draft} setNote={edit} close={() => { setAssigning(false); actions.clearError(); }}
       onSaved={() => { setDraft(""); setAssigning(false); advance(); }} />}
-  </View>;
-}
-
-function Review({ review, summary, advice }: {
-  review: NonNullable<Item["review"]>; summary: string; advice?: string | null;
-}) {
-  const [expanded, expand] = useState(false);
-  const { c, meta } = useUI();
-  const { author, head, change, risks } = review;
-  return <View style={{ gap: 8 }}>
-    <Ink style={{ fontWeight: "600", fontSize: Math.max(16, meta + 3) }}>{advice || summary}</Ink>
-    {(!advice || expanded) && !!change && <Ink>{change}</Ink>}
-    {expanded && advice && <Ink>{summary}</Ink>}
-    {!!risks.length && <Ink style={{ fontWeight: "600", marginTop: 6 }}>{expanded && risks.length > 1 ? "Risks" : "Risk"}</Ink>}
-    {risks.slice(0, expanded ? risks.length : 1).map((risk, index) =>
-      <View key={index} style={{ flexDirection: "row", gap: 10, paddingTop: 8,
-        borderTopWidth: 1, borderColor: c.border }}>
-        {expanded && <Ink muted>{index + 1}</Ink>}<Ink style={{ flex: 1 }}>{risk}</Ink>
-      </View>)}
-    {expanded && <Ink muted style={{ fontSize: meta }}>{[author, head.slice(0, 8)].filter(Boolean).join("  ·  ")}</Ink>}
-    <Button label={expanded ? "Hide review" : risks.length > 1 ? `Show all ${risks.length} risks` : "Show review"}
-      icon={expanded ? "ChevronUp" : "ChevronDown"} outlined onPress={() => expand(!expanded)} />
   </View>;
 }

@@ -5,10 +5,11 @@ import type { Board, Item } from "../shared/dispatch";
 import { ledger, type Queue } from "./board";
 import { Details } from "./details";
 import { AddProject, Capture } from "./forms";
-import { List } from "./list";
+import { EmptyQueue, List } from "./list";
+import { Navigation, Search } from "./navigation";
 import { ProjectIcons } from "./project-icons";
 import { useDispatch } from "./queries";
-import { Button, Host, Ink, Warning, fill, useUI } from "./ui";
+import { Button, Host, Ink, Warning, fill, row, useUI } from "./ui";
 import { shortcuts } from "./web";
 
 export function DispatchScreen(props: PluginScreenProps) {
@@ -16,10 +17,10 @@ export function DispatchScreen(props: PluginScreenProps) {
 }
 
 function Dispatch() {
-  const { c, host } = useUI();
+  const { c, host, tone } = useUI();
   const state = useDispatch(host.id);
   const { board } = state;
-  return <View style={{ ...fill, backgroundColor: c.surface0 }}>
+  return <View style={{ ...fill, backgroundColor: tone.canvas }}>
     {(board.isError || board.isPaused) && <Warning message={board.data
       ? "Can’t refresh. Showing saved data." : "Couldn’t load Dispatch."} retry={() => void board.refetch()} />}
     {board.data ? <Workspace data={board.data} state={state} />
@@ -30,7 +31,7 @@ function Dispatch() {
 }
 
 function Workspace({ data, state }: { data: Board; state: ReturnType<typeof useDispatch> }) {
-  const { c, layout, params } = useUI();
+  const { tone, phone, layout, params } = useUI();
   const [width, setWidth] = useState(0);
   const [queue, setQueue] = useState<Queue>("inbox");
   const [project, setProject] = useState<string | null>(null);
@@ -38,7 +39,7 @@ function Workspace({ data, state }: { data: Board; state: ReturnType<typeof useD
   const [id, select] = useState<string | null>(params.item ?? null);
   const [form, setForm] = useState<"capture" | "project" | "assign" | "icons" | null>(null);
   const split = !layout.compact && width >= 880;
-  const left = split ? Math.max(360, Math.min(440, Math.round(width * 0.36))) : width;
+  const left = split ? Math.max(368, Math.min(478, Math.round(width * 0.387))) : width;
   const view = useMemo(() => ledger(data, project, queue, search ?? ""), [data, project, queue, search]);
   const entries = useMemo(() => [...view.live, ...view.done], [view]);
   const active = data.items.find(item => item.id === id) ?? (split ? entries[0]?.item : undefined);
@@ -71,26 +72,39 @@ function Workspace({ data, state }: { data: Board; state: ReturnType<typeof useD
     } else return false;
     return true;
   }));
-  return <View style={{ ...fill, flexDirection: "row" }} onLayout={event => setWidth(event.nativeEvent.layout.width)}>
-    <View style={{ display: drilling ? "none" : "flex", width: split ? left : "100%",
-      borderRightWidth: split ? 1 : 0, borderColor: c.border }}>
-      <List entries={entries} board={data} view={view} queue={queue} project={project} selected={active?.id}
-        search={search} setSearch={text => { setSearch(text); select(null); }}
-        filter={value => { setProject(value); select(null); }} go={go} open={open}
-        capture={capture} addProject={() => { state.clearError(); setForm("project"); }}
-        editIcons={() => { state.clearError(); setForm("icons"); }}
-        refresh={() => void state.board.refetch()} refreshing={state.board.isFetching}
-        disabled={state.disabled} pending={state.pending} />
-    </View>
-    {active ? <Details key={active.id} item={active} project={data.projects.find(p => p.id === active.projectId)}
-      actions={form && form !== "assign" ? { ...state, error: null } : state}
-      patchStale={data.patch.stale} pin={() => select(active.id)} advance={advance} width={split ? width - left : width}
-      back={drilling ? () => { close(); select(null); } : undefined}
-      assigning={form === "assign"} setAssigning={show => setForm(show ? "assign" : null)} />
-      : split && <View style={{ ...fill, alignItems: "flex-start", padding: 32, gap: 16 }}>
-        <Ink muted>{search?.trim() ? "No matching work." : "Select a queue or add a task."}</Ink>
-        <Button label="Add task" icon="Plus" outlined onPress={capture} disabled={state.disabled} />
+  const compact = phone || width < 760;
+  const navigation = <Navigation compact={compact} queue={queue} counts={view.counts} go={go} capture={capture} disabled={state.disabled} />;
+  const searchBox = <Search search={search} setSearch={text => { setSearch(text); select(null); }} />;
+  return <View style={fill} onLayout={event => setWidth(event.nativeEvent.layout.width)}>
+    {!drilling && <View style={{ ...row, gap: 16, paddingHorizontal: 16, paddingVertical: compact ? 8 : 14 }}>
+      {!compact && navigation}
+      {searchBox}
+      {!compact && <Button label="Add task" icon="Plus" tonal disabled={state.disabled} onPress={capture} />}
+    </View>}
+    <View style={{ ...fill, flexDirection: "row", paddingBottom: split ? 14 : 0, paddingRight: split ? 14 : 0 }}>
+      <View style={{ display: drilling ? "none" : "flex", width: split ? left : "100%" }}>
+        <List split={split} entries={entries} board={data} view={view} queue={queue} project={project} selected={active?.id}
+          search={search} clearSearch={() => { setSearch(null); select(null); }}
+          filter={value => { setProject(value); select(null); }} go={go} open={open}
+          addProject={() => { state.clearError(); setForm("project"); }}
+          editIcons={() => { state.clearError(); setForm("icons"); }}
+          refresh={() => void state.board.refetch()} refreshing={state.board.isFetching}
+          disabled={state.disabled} pending={state.pending} />
+      </View>
+      {(active || split) && <View style={{ ...fill, backgroundColor: tone.paper, borderRadius: split ? 24 : 0, overflow: "hidden" }}>
+        {active ? <Details key={active.id} item={active} project={data.projects.find(p => p.id === active.projectId)}
+          actions={form && form !== "assign" ? { ...state, error: null } : state}
+          patchStale={data.patch.stale} pin={() => select(active.id)} advance={advance} width={split ? width - left - 14 : width}
+          back={drilling ? () => { close(); select(null); } : undefined}
+          assigning={form === "assign"} setAssigning={show => setForm(show ? "assign" : null)} />
+          : <View style={{ ...fill, alignItems: "center", justifyContent: "center" }}>
+            {queue === "inbox" && !search?.trim() && (data.patch.stale || data.patch.error || !data.patch.lastRun)
+              ? <Ink muted>Waiting for a current Patch report.</Ink>
+              : <EmptyQueue split queue={queue} searching={!!search?.trim()} clearSearch={() => setSearch(null)} />}
+          </View>}
       </View>}
+    </View>
+    {compact && !drilling && navigation}
     {form === "icons" && <ProjectIcons projects={data.projects} projectId={project} actions={state} close={close} />}
     {form === "capture" && <Capture board={data} projectId={project} actions={state} close={close}
       onCreated={chosen => { setProject(chosen); go("todo"); }} />}

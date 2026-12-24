@@ -77,6 +77,25 @@ function luminance(color: string): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
+// Keep ink, project marks and status colours from the host. These are the tonal layers
+// between the surrounding canvas, grouped rows and the active conversation.
+const light = {
+  canvas: "#F1F5FB", paper: "#FFFFFF", field: "#E4EBF5", subtle: "#F2F6FC",
+  selected: "#D3E4FF", selectedInk: "#062E6F", primary: "#0B57D0", onPrimary: "#FFFFFF",
+  divider: "#D9E1ED", outline: "#BAC5D5", muted: "#536174",
+  amber: "#935000", danger: "#FFE3DE", red: "#AE271D",
+};
+const dark: typeof light = {
+  canvas: "#11151B", paper: "#1D222A", field: "#282F39", subtle: "#262D36",
+  selected: "#203F68", selectedInk: "#D5E6FF", primary: "#A5C8FF", onPrimary: "#062E6F",
+  divider: "#333E4C", outline: "#536073", muted: "#AEBACB",
+  amber: "#FDC674", danger: "#542A2B", red: "#FFB3AA",
+};
+
+export function palette(surface: string): typeof light {
+  return luminance(surface) < 0.18 ? dark : light;
+}
+
 export function tint(tone: Tone, c: Colors): string {
   if (tone === "foregroundMuted" || tone === "statusWarning" || tone === "statusSuccess" || tone === "statusDanger") return c[tone];
   return hues[tone][luminance(c.surface0) < 0.18 ? 1 : 0];

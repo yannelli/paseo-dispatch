@@ -24,7 +24,7 @@ export function TaskLabels({ item }: { item: Item }) {
   const type = kinds[item.kind];
   return <View style={{ ...row, flexWrap: "wrap", gap: 14 }}>
     <SymbolLabel spec={status} />
-    {!item.ref && type !== status && <SymbolLabel spec={type} />}
+    {!item.ref && !item.question && type !== status && <SymbolLabel spec={type} />}
     {item.category && <SymbolLabel spec={symbols[item.category]} mark={item.icon} />}
     {!item.category && item.icon && ("preset" in item.icon
       ? <SymbolLabel spec={symbols[item.icon.preset]} /> : <MarkIcon mark={item.icon} />)}
