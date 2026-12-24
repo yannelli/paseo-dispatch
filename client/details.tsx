@@ -63,19 +63,20 @@ export function Details({ item, project, actions, width, advance, back, patchSta
   const sourceLink = link && <Button label={item.kind === "pr" ? "Open PR" : "GitHub"} icon="ArrowUpRight"
     small={phone} expand={phone} primary={!settled && !item.question} outlined={settled || !!item.question} onPress={open} />;
   const direct = !link || !!item.question;
+  const assignLabel = working ? "Reassign" : item.question ? "Reply & assign" : "Assign";
   const buttons = <View style={{ ...row, flexWrap: "wrap", gap: 12 }}>
     {!item.question && sourceLink}
     {settled ? <Button primary expand={phone} label="Reopen" icon="RotateCcw" disabled={disabled}
       onPress={() => change(item.kind === "todo" ? "todo" : "inbox")} />
       : <>
         {assignable && direct && <Button primary small={phone} expand={phone}
-          label={item.question ? "Reply & assign" : "Assign"} icon="Send" disabled={disabled} onPress={start} />}
+          label={assignLabel} icon="Send" disabled={disabled} onPress={start} />}
         <Button primary={!assignable && !link} outlined={assignable || link} small={phone} expand={phone}
           label={phone && width < 370 ? "Done" : "Mark handled"} icon="Check" disabled={disabled} onPress={() => change("done")} />
       </>}
   </View>;
   const extras = item.question ? sourceLink : <>
-    {assignable && !direct && <Button link small={phone} label="Assign" icon="UserPlus" disabled={disabled} onPress={start} />}
+    {assignable && !direct && <Button link small={phone} label={assignLabel} icon="UserPlus" disabled={disabled} onPress={start} />}
     {!settled && <Button link small={phone} label={writing ? "Hide note" : "Add note"} icon={writing ? "ChevronUp" : "Pencil"}
       disabled={actions.pending || !!draft} onPress={() => setWriting(!writing)} />}
     {agentId && navigation && <Button label="Open agent" icon="ArrowUpRight"
@@ -127,7 +128,7 @@ export function Details({ item, project, actions, width, advance, back, patchSta
         </View>}
         {item.review && <Review review={item.review} summary={item.summary} at={item.createdAt} />}
         {showSummary && <Ink style={{ fontSize: content, lineHeight: Math.round(content * 1.55) }}>{item.summary}</Ink>}
-        {working && <Ink muted>Move to tasks to reassign. This won’t stop the agent.</Ink>}
+        {working && <Ink muted>Assigned to {item.owner || "Agent"} · {agentId?.slice(0, 8)}</Ink>}
         {!settled && item.source === "patch" && patchStale &&
           <Warning message="Refresh Patch before assigning." />}
         {!settled && noteOpen && <View style={{ gap: 8 }}>

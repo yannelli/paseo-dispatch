@@ -3,7 +3,7 @@ import { useRpc } from "@getpaseo/plugin/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
-import type { Item } from "../shared/dispatch";
+import type { Candidate, Item } from "../shared/dispatch";
 import { harnessesRpc, type Launch } from "../shared/launch";
 import { assign } from "./board";
 import { subject } from "./brief";
@@ -19,6 +19,10 @@ type Props = {
 };
 
 const labels = { provider: "Harness", model: "Model", thinkingOptionId: "Effort", modeId: "Permissions" };
+
+function recipient(agent: Candidate): string {
+  return agent.id === "new" ? agent.name : `${agent.id.slice(0, 8)} · ${agent.name}`;
+}
 
 export function Assignment({ item, note, actions, close, onSaved, setNote }: Props) {
   const { host, tone } = useUI();
@@ -38,7 +42,8 @@ export function Assignment({ item, note, actions, close, onSaved, setNote }: Pro
       saved: preferences.parse(client.getQueryData(["form-preferences"]) ?? storedPreferences() ?? {}),
     }), retry: false, gcTime: 0, refetchOnWindowFocus: false,
   });
-  const available = candidates.data ?? [];
+  const replacing = item.status === "working";
+  const available = (candidates.data ?? []).filter(a => !replacing || a.id !== item.agentId);
   const selected = available.find(a => a.id === chosen);
   const fresh = chosen === "new";
   const list = catalog.data?.list ?? [];
@@ -59,11 +64,11 @@ export function Assignment({ item, note, actions, close, onSaved, setNote }: Pro
   const ready = selected && !actions.disabled && candidates.isSuccess && candidates.fetchStatus === "idle" &&
     (!fresh || (launch && catalog.isSuccess && catalog.fetchStatus === "idle"));
   const matches = (name: string) => name.toLowerCase().includes(filter.trim().toLowerCase());
-  const visible = available.filter(a => matches(a.name));
+  const visible = available.filter(a => matches(a.name) || matches(a.id));
   const options = field ? fields[field].options.filter(o => matches(o.label + " " + o.id)) : [];
   const find = (label: string) => <Field accessibilityLabel={label} placeholder={label}
     autoCapitalize="none" value={filter} onChangeText={setFilter} />;
-  return <Form title={field ? labels[field] : "Assign to agent"} actions={actions} close={close}>
+  return <Form title={field ? labels[field] : replacing ? "Reassign to agent" : "Assign to agent"} actions={actions} close={close}>
     {field ? <>
       <Button label="Back" icon="ArrowLeft" onPress={() => show()} />
       {fields[field].options.length > 6 && find("Find " + labels[field].toLowerCase())}
@@ -76,6 +81,10 @@ export function Assignment({ item, note, actions, close, onSaved, setNote }: Pro
       </Pressable>)}</View>
     </> : <>
       <Ink lines={2} style={{ fontWeight: "600" }}>{subject(item.title)}</Ink>
+      {replacing && <View style={{ gap: 4 }}>
+        <Ink>From {item.owner || "Agent"} · {item.agentId?.slice(0, 8)}</Ink>
+        <Ink muted>Reassigning won’t stop a running agent.</Ink>
+      </View>}
       {candidates.isError || candidates.isPaused
         ? <Warning message="Couldn’t load agents." retry={() => void candidates.refetch()} />
         : candidates.isFetching ? <Ink muted>Loading agents…</Ink>
@@ -83,11 +92,11 @@ export function Assignment({ item, note, actions, close, onSaved, setNote }: Pro
         : !selected ? <>
           {available.length > 6 && find("Find agent")}
           {!visible.length && <Ink muted>No matching agents.</Ink>}
-          <View>{visible.map(a => <Button key={a.id} label={a.id === "new" ? a.name : a.name + " · " + a.status}
+          <View>{visible.map(a => <Button key={a.id} label={a.id === "new" ? a.name : recipient(a) + " · " + a.status}
             icon={a.id === "new" ? "Plus" : "Bot"} disabled={actions.pending}
             onPress={() => { choose(a.id); setFilter(""); }} />)}</View>
         </> : <>
-          <Button icon="ChevronLeft" label={selected.name} disabled={actions.pending} onPress={() => choose(null)} />
+          <Button icon="ChevronLeft" label={recipient(selected)} disabled={actions.pending} onPress={() => choose(null)} />
           {fresh && (catalog.isError || catalog.isPaused
             ? <Warning message="Check agent settings." retry={() => void catalog.refetch()} />
             : !catalog.data ? <Ink muted>Loading settings…</Ink>
@@ -112,7 +121,7 @@ export function Assignment({ item, note, actions, close, onSaved, setNote }: Pro
       {actions.error && <Warning message={actions.error} />}
       <View style={row}>
         <Button label="Cancel" disabled={actions.pending} onPress={close} />
-        <Button primary expand label={actions.pending ? "Assigning…" : "Assign"} icon="Send" disabled={!ready}
+        <Button primary expand label={actions.pending ? "Assigning…" : replacing ? "Reassign" : "Assign"} icon="Send" disabled={!ready}
           onPress={() => { if (ready) actions.save(assign(item, selected.id, note, fresh ? launch : undefined), onSaved); }} />
       </View>
     </>}

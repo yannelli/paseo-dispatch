@@ -26,7 +26,7 @@ Assign queues a message for a connected project agent without changing its setti
 
 Paseo delivers both tools over its own agent transport. On Pi, look up mcp__paseo__dispatch_list and mcp__paseo__dispatch_update through tool_search or codemode. Disabled tools stay disabled. If a session predates the plugin change, reopen it when idle.
 
-The agent receives an item ID and reads its project’s task data. Reassigning a row does not stop an already running agent. Saving a note keeps a question open. Use Reply & assign to send your answer.
+The agent receives an item ID and reads its project’s task data. To replace an agent, open Working → select the item → Reassign. Choose an existing project agent by its short ID or start a new one. Confirm to transfer ownership without releasing the item. The previous agent can no longer update it, but its running turn is not stopped. Copying a prompt does not transfer ownership. Saving a note keeps a question open. Use Reply & assign to send your answer.
 
 New PR attention agents work in the plugin’s reviews folder, outside Patch’s checkout. New pi-rust agents use a development checkout, never the scheduled lead folder.
 

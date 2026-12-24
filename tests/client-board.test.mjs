@@ -121,7 +121,22 @@ test("assignment and local moves preserve the reviewed revision and optional ans
   assert.equal(move(target, "done", " Approved ").note, "Approved");
 });
 
-test("assignment respects working and stale Patch locks", () => {
+test("reassignment binds the confirmed owner and revision only for working items", () => {
+  const row = { ...board.items[6], agentId: "previous", source: "patch" };
+  assert.equal(canAssign(row, false), true);
+  assert.equal(canAssign(row, true), false);
+  assert.deepEqual(assign(row, "replacement", "  Save the review  "), {
+    action: "assign", id: row.id, revision: row.revision, agentId: "replacement",
+    replaceAgentId: "previous", note: "Save the review",
+  });
+  const launch = { provider: "pi", model: "local/test" };
+  assert.deepEqual(assign(row, "new", "", launch), {
+    action: "assign", id: row.id, revision: row.revision, agentId: "new", replaceAgentId: "previous", launch,
+  });
+  assert.equal(assign({ ...row, status: "decision" }, "previous", "Continue").replaceAgentId, undefined);
+});
+
+test("assignment respects missing owners and stale Patch locks", () => {
   assert.equal(canAssign(board.items[6], false), false);
   assert.equal(canAssign(board.items[4], false), false);
   assert.equal(canAssign({ ...board.items[0], source: "patch" }, true), false);

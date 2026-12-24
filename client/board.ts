@@ -59,7 +59,8 @@ export function ledger(board: Board, projectId: string | null, queue: Queue, sea
 export type Ledger = ReturnType<typeof ledger>;
 
 export function canAssign(item: Item, patchStale: boolean): boolean {
-  return item.status !== "working" && item.status !== "done" && !(item.source === "patch" && patchStale);
+  if (item.status === "done" || (item.source === "patch" && patchStale)) return false;
+  return item.status !== "working" || !!item.agentId;
 }
 
 export function move(item: Item, status: Move, text = ""): Change {
@@ -69,7 +70,9 @@ export function move(item: Item, status: Move, text = ""): Change {
 
 export function assign(item: Item, agentId: string, text: string, launch?: Launch): Change {
   const note = text.trim();
-  return { action: "assign", id: item.id, revision: item.revision, agentId, ...(launch && { launch }), ...(note && { note }) };
+  return { action: "assign", id: item.id, revision: item.revision, agentId,
+    ...(item.status === "working" && item.agentId && { replaceAgentId: item.agentId }),
+    ...(launch && { launch }), ...(note && { note }) };
 }
 
 export function github(url: string | null): url is string {
