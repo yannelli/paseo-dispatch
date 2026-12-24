@@ -21,10 +21,10 @@ async function setup(t) {
     reviewed: {}, resolved: [], discussions: {}, issues: {}, thread_notes: {}, act_now: [] }));
   let hook;
   attachAgents({ addHook(name, cb) { if (name === "agent.open.before") hook = cb; } }, store);
-  const open = async (cwd, agentId = "one", override = {}) => hook({ request: {
+  const open = async (cwd, agentId = "one", override = {}, config = { tools: { enabled: true }, providers: {} }) => hook({ request: {
     purpose: "interactive", agentId, cwd, tools: [], appendSystemPrompt: ["prior"],
     capabilities: { tools: true, disabledTools: [], appendSystemPrompt: true }, ...override,
-  } });
+  } }, { paseo: { config: { get: async () => ({ config }) } } });
   const agent = { cwd: root, id: "one", title: "Agent A", status: "idle" };
   const session = await open(root);
   const [list, update] = session.tools;
@@ -51,6 +51,26 @@ test("scope excludes siblings, escaped symlinks, history and disabled tools", as
   assert.equal((await list.execute({}, { agent })).structuredContent.total, 0);
   const secret = store.read().items[0];
   await assert.rejects(call({ action: "claim", id: secret.id, revision: 1 }), /not found/);
+});
+
+test("Pi registers scoped tools before MCP discovery and respects daemon and provider gates", async t => {
+  const { root, open, store } = await setup(t);
+  const pi = { provider: "pi", capabilities: { tools: false, disabledTools: [], mcpServers: false, appendSystemPrompt: true } };
+  const session = await open(root, "pi-agent", pi);
+  assert.deepEqual(session.tools.map(t => t.name), ["dispatch_list", "dispatch_update"]);
+  assert.match(session.appendSystemPrompt[1], /mcp__paseo__dispatch_list/);
+  assert.equal(store.connected.has("pi-agent"), true);
+  assert.equal(await open(root, "pi-agent", pi, { tools: { enabled: false }, providers: {} }), undefined);
+  assert.equal(store.connected.has("pi-agent"), false);
+  const policy = paseoTools => ({ tools: { enabled: true }, providers: { pi: { paseoTools } } });
+  assert.equal(await open(root, "pi-agent", pi, policy({ enabled: false })), undefined);
+  const partial = await open(root, "pi-agent", pi, policy({ disabledTools: ["dispatch_update"] }));
+  assert.deepEqual(partial.tools.map(t => t.name), ["dispatch_list"]);
+  assert.doesNotMatch(partial.appendSystemPrompt[1], /dispatch_update/);
+  assert.equal(store.connected.has("pi-agent"), false);
+  assert.equal(await open(root, "other", { ...pi, provider: "other" }), undefined);
+  assert.equal(await open(root + "-other", "pi-agent", pi), undefined);
+  assert.equal(await open(root, "pi-agent", { ...pi, purpose: "history" }), undefined);
 });
 
 test("agents claim only once, ask a single question and wait for the owner", async t => {
