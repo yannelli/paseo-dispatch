@@ -1,5 +1,6 @@
 import type { PluginHandlerContext } from "@getpaseo/plugin/server";
 import type { Board, Candidate, Change, Item, Project } from "../shared/dispatch";
+import { taskStyle } from "../shared/visuals";
 import { addProject, scopeFor } from "./projects";
 import { create, current, record, type Store } from "./store";
 
@@ -87,9 +88,21 @@ export async function apply(board: Board, change: Change, api: Api, store: Store
     addProject(board.projects, change.name, change.root);
     return;
   }
+  if (change.action === "projectIcon") {
+    const project = projectFor(board.projects, change.projectId);
+    if ((project.iconRevision ?? 0) !== change.revision) throw new Error("Project icon changed. Refresh and retry.");
+    if (change.icon) project.icon = change.icon;
+    else {
+      delete project.icon;
+      delete project.agentIcon;
+    }
+    project.iconRevision = change.revision + 1;
+    return;
+  }
   if (change.action === "create") {
     const project = projectFor(board.projects, change.projectId);
-    board.items.unshift(create(project.id, change.title, change.summary ?? "", "user", "Ryan"));
+    const row = create(project.id, change.title, change.summary ?? "", "user", "Ryan");
+    board.items.unshift({ ...row, ...taskStyle.parse(change) });
     return;
   }
   const row = current(board.items, change.id, change.revision);

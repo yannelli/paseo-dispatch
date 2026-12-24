@@ -77,6 +77,54 @@ test("agents claim only once, ask a single question and wait for the owner", asy
   assert.equal(change.safeParse({ action: "create", projectId: "patch", title: "x".repeat(101) }).success, false);
 });
 
+test("agent icons are scoped fallbacks and cannot replace an owner's project icon", async t => {
+  const { home, store, other, agent, session, list, call } = await setup(t);
+  const input = { action: "project_icon", icon: { preset: "web" } };
+  assert.equal((await session.tools[1].execute(input, { agent: { ...agent, cwd: other } })).isError, true);
+  await assert.rejects(call({ ...input, projectId: "pi-rust" }));
+  await call(input);
+  assert.deepEqual(store.projects[0].agentIcon, input.icon);
+  assert.equal(store.projects[1].agentIcon, undefined);
+  await assert.rejects(call(input), /already set/);
+  const icon = { path: "M2 12 L12 2 L22 12 Z", color: "#dc4869" };
+  const save = (revision, icon) => store.transaction(b => apply(b, { action: "projectIcon", projectId: "patch", revision, icon }));
+  await assert.rejects(save(0, icon), /changed/);
+  await save(1, icon);
+  assert.equal((await list.execute({}, { agent })).structuredContent.projectIcon, "user");
+  await assert.rejects(call(input), /already set/);
+  const reloaded = new Store(home, join(home, ".paseo"));
+  assert.deepEqual(reloaded.projects[0].icon, icon);
+  assert.equal(reloaded.projects[0].iconRevision, 2);
+  await save(2, null);
+  assert.equal(store.projects[0].icon, undefined);
+  assert.equal(store.projects[0].agentIcon, undefined);
+});
+
+test("task icons follow assignment and never control the decision lock", async t => {
+  const { store, call, agent, root, open } = await setup(t);
+  const input = { action: "add", title: "Check release dates", note: "Compare both dates.",
+    kind: "todo", category: "maintenance", priority: "low" };
+  await assert.rejects(call({ ...input, kind: "pr" }));
+  await assert.rejects(call({ ...input, icon: { path: "<svg/>", color: "#dc4869" } }));
+  const { structuredContent: task } = await call(input);
+  assert.equal(task.kind, "todo");
+  assert.equal(task.category, "maintenance");
+  assert.equal(task.priority, "low");
+  const { id } = task;
+  const icon = { path: "M3 5 H21 V19 H3 Z", color: "#dc4869" };
+  await call({ action: "claim", id, revision: 1, icon });
+  const other = (await open(root, "two")).tools[1];
+  await assert.rejects(other.execute({ action: "progress", id, revision: 2, note: "Edit", icon: { preset: "bug" } },
+    { agent: { ...agent, id: "two" } }), /Only the assigned/);
+  const { structuredContent: decision } = await call({ action: "ask", id, revision: 2,
+    note: "Use Friday?", reason: "risk", priority: "high" });
+  assert.equal(decision.status, "decision");
+  assert.deepEqual(decision.icon, icon);
+  assert.equal(decision.priority, "high");
+  await assert.rejects(call({ action: "claim", id, revision: 3, icon: { preset: "data" } }), /unavailable/);
+  assert.deepEqual(store.read().items[0].icon, icon);
+});
+
 test("handoff filters project, rechecks live cwd, queues and never sends contributor text", async t => {
   const { store, agent, other } = await setup(t);
   const sent = [];

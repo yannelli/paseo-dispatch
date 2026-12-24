@@ -1,5 +1,6 @@
 import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
+import { mark, taskStyle } from "./visuals";
 
 const id = z.string().min(1).max(250);
 const singleLine = z.string().trim().min(1).regex(/^[^\r\n]+$/, "Use one line.");
@@ -7,14 +8,17 @@ export const title = singleLine.max(100);
 export const note = singleLine.max(240);
 export const reason = z.enum(["risk", "ambiguous"]);
 export const status = z.enum(["inbox", "todo", "working", "decision", "watching", "done"]);
-export const project = z.object({ id, name: z.string(), roots: z.array(z.string()) });
+export const project = z.object({
+  id, name: z.string(), roots: z.array(z.string()),
+  icon: mark.optional(), agentIcon: mark.optional(), iconRevision: z.number().int().nonnegative().optional(),
+});
 export const item = z.object({
   id, projectId: id, revision: z.number().int().positive(),
   kind: z.enum(["pr", "issue", "discussion", "todo", "message"]),
   title: z.string(), summary: z.string(), status, reason: reason.nullable(),
   url: z.string().nullable(), ref: z.string().nullable(), source: z.enum(["patch", "agent", "user"]),
   agentId: id.nullable(), owner: z.string().nullable(), createdAt: z.string(), updatedAt: z.string(),
-  question: note.optional(),
+  question: note.optional(), ...taskStyle.shape,
   review: z.object({ author: z.string(), head: z.string(), change: z.string(), risks: z.array(z.string()) }).optional(),
   history: z.array(z.object({ at: z.string(), actor: z.string(), text: z.string() })),
 });
@@ -28,7 +32,8 @@ export const board = z.object({
 });
 const target = z.object({ id, revision: z.number().int().positive() });
 export const change = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("create"), projectId: id, title, summary: note.optional() }),
+  z.object({ action: z.literal("create"), projectId: id, title, summary: note.optional(), ...taskStyle.shape }),
+  z.object({ action: z.literal("projectIcon"), projectId: id, revision: z.number().int().nonnegative(), icon: mark.nullable() }),
   z.object({ action: z.literal("project"), name: singleLine.max(40), root: z.string().trim().min(1).max(500) }),
   target.extend({ action: z.literal("move"), status: z.enum(["todo", "watching", "done", "inbox"]), note: note.optional() }),
   target.extend({ action: z.literal("note"), note }),

@@ -60,7 +60,11 @@ export class Store {
     try {
       this.data = database.parse(JSON.parse(readFileSync(this.path, "utf8")));
       // Built-in roots follow this daemon, not paths from a copied board.
-      this.data.projects = [...projects, ...this.data.projects.filter(p => !projects.some(b => b.id === p.id))];
+      const saved = this.data.projects;
+      this.data.projects = [
+        ...projects.map(p => ({ ...saved.find(old => old.id === p.id), ...p })),
+        ...saved.filter(p => !projects.some(b => b.id === p.id)),
+      ];
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
       this.data = {
