@@ -77,19 +77,17 @@ function luminance(color: string): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-// Keep ink, project marks and status colours from the host. These are the tonal layers
-// between the surrounding canvas, grouped rows and the active conversation.
 const light = {
-  canvas: "#F1F5FB", paper: "#FFFFFF", field: "#E4EBF5", subtle: "#F2F6FC",
-  selected: "#D3E4FF", selectedInk: "#062E6F", primary: "#0B57D0", onPrimary: "#FFFFFF",
-  divider: "#D9E1ED", outline: "#BAC5D5", muted: "#536174",
-  amber: "#935000", danger: "#FFE3DE", red: "#AE271D",
+  canvas: "#F6F6F4", paper: "#FFFFFF", field: "#E8E8E4", subtle: "#F6F6F4",
+  selected: "#EAEAE6", selectedInk: "#1D1E1A", primary: "#242521", onPrimary: "#FFFFFF",
+  divider: "#DFDFDA", outline: "#D6D7D1", muted: "#666760", copy: "#444641",
+  amber: "#915C09", red: "#BD302F", accent: "#ED5127", review: "#7052AC",
 };
 const dark: typeof light = {
-  canvas: "#11151B", paper: "#1D222A", field: "#282F39", subtle: "#262D36",
-  selected: "#203F68", selectedInk: "#D5E6FF", primary: "#A5C8FF", onPrimary: "#062E6F",
-  divider: "#333E4C", outline: "#536073", muted: "#AEBACB",
-  amber: "#FDC674", danger: "#542A2B", red: "#FFB3AA",
+  canvas: "#18191A", paper: "#202123", field: "#303234", subtle: "#2A2C2E",
+  selected: "#2A2C2E", selectedInk: "#F6F6F4", primary: "#F2F2EF", onPrimary: "#191A1A",
+  divider: "#353637", outline: "#424446", muted: "#AAACA8", copy: "#D3D4D1",
+  amber: "#EFBB63", red: "#FF888D", accent: "#FF754A", review: "#B99AEF",
 };
 
 export function palette(surface: string): typeof light {

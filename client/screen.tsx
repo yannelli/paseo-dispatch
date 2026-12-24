@@ -1,4 +1,4 @@
-import type { PluginScreenProps } from "@getpaseo/plugin/client";
+import { useSettings, type PluginScreenProps } from "@getpaseo/plugin/client";
 import { useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 import type { Board, Item } from "../shared/dispatch";
@@ -6,10 +6,12 @@ import { ledger, type Queue } from "./board";
 import { Details } from "./details";
 import { AddProject, Capture } from "./forms";
 import { EmptyQueue, List } from "./list";
-import { Navigation, Search } from "./navigation";
+import { Header, Navigation } from "./navigation";
+import { ProjectSettings, ProjectTabs } from "./project-tabs";
+import { tabSettings, type Preferences } from "./tabs";
 import { ProjectIcons } from "./project-icons";
 import { useDispatch } from "./queries";
-import { Button, Host, Ink, Warning, fill, row, useUI } from "./ui";
+import { Frame, Host, Ink, Warning, fill, useUI } from "./ui";
 import { shortcuts } from "./web";
 
 export function DispatchScreen(props: PluginScreenProps) {
@@ -19,27 +21,46 @@ export function DispatchScreen(props: PluginScreenProps) {
 function Dispatch() {
   const { c, host, tone } = useUI();
   const state = useDispatch(host.id);
+  const settings = useSettings(tabSettings);
   const { board } = state;
   return <View style={{ ...fill, backgroundColor: tone.canvas }}>
     {(board.isError || board.isPaused) && <Warning message={board.data
       ? "Can’t refresh. Showing saved data." : "Couldn’t load Dispatch."} retry={() => void board.refetch()} />}
-    {board.data ? <Workspace data={board.data} state={state} />
+    {settings.status === "error" || settings.status === "invalid" ?
+      <Warning message="Can’t load tab settings." retry={() => void settings.reload()} /> : null}
+    {settings.saveError && <Warning message="Can’t save tab settings." retry={() => void settings.reload()} />}
+    {board.data && settings.status !== "loading" ? <Workspace data={board.data} state={state}
+      initial={settings.status === "ready" ? settings.values : tabSettings.schema.parse({})}
+      saving={settings.saving} persist={values => {
+        if (settings.status === "ready") void settings.save(values, settings.revision);
+      }} />
       : board.isPending && !board.isPaused && <View accessible accessibilityLabel="Loading Dispatch" style={{ padding: 20, gap: 18 }}>
         {[180, 270, 225].map(width => <View key={width} style={{ width, maxWidth: "100%", height: 16, backgroundColor: c.surface2 }} />)}
       </View>}
   </View>;
 }
 
-function Workspace({ data, state }: { data: Board; state: ReturnType<typeof useDispatch> }) {
-  const { tone, phone, layout, params } = useUI();
+function Workspace({ data, state, initial, saving, persist }: {
+  data: Board; state: ReturnType<typeof useDispatch>; initial: Preferences; saving: boolean; persist: (values: Preferences) => void;
+}) {
+  const { tone, params } = useUI();
   const [width, setWidth] = useState(0);
   const [queue, setQueue] = useState<Queue>("inbox");
-  const [project, setProject] = useState<string | null>(null);
+  const [prefs, update] = useState(initial);
+  const project = data.projects.find(p => p.id === prefs.project)?.id ?? null;
+  function save(patch: Partial<Preferences>) {
+    const next = { ...prefs, ...patch };
+    update(next);
+    persist(next);
+  }
+  function setProject(project: string | null) { save({ project }); select(null); }
   const [search, setSearch] = useState<string | null>(null);
   const [id, select] = useState<string | null>(params.item ?? null);
-  const [form, setForm] = useState<"capture" | "project" | "assign" | "icons" | null>(null);
-  const split = !layout.compact && width >= 880;
-  const left = split ? Math.max(368, Math.min(478, Math.round(width * 0.387))) : width;
+  const [form, setForm] = useState<"capture" | "project" | "assign" | "icons" | "settings" | null>(null);
+  const split = width >= 1024;
+  const compact = width < 640;
+  const gutter = compact ? 16 : split ? 32 : 24;
+  const left = split ? Math.max(400, Math.min(464, Math.round(width * 0.36 / 16) * 16)) : width;
   const view = useMemo(() => ledger(data, project, queue, search ?? ""), [data, project, queue, search]);
   const entries = useMemo(() => [...view.live, ...view.done], [view]);
   const active = data.items.find(item => item.id === id) ?? (split ? entries[0]?.item : undefined);
@@ -72,29 +93,28 @@ function Workspace({ data, state }: { data: Board; state: ReturnType<typeof useD
     } else return false;
     return true;
   }));
-  const compact = phone || width < 760;
-  const navigation = <Navigation compact={compact} queue={queue} counts={view.counts} go={go} capture={capture} disabled={state.disabled} />;
-  const searchBox = <Search search={search} setSearch={text => { setSearch(text); select(null); }} />;
-  return <View style={fill} onLayout={event => setWidth(event.nativeEvent.layout.width)}>
-    {!drilling && <View style={{ ...row, gap: 16, paddingHorizontal: 16, paddingVertical: compact ? 8 : 14 }}>
-      {!compact && navigation}
-      {searchBox}
-      {!compact && <Button label="Add task" icon="Plus" tonal disabled={state.disabled} onPress={capture} />}
-    </View>}
-    <View style={{ ...fill, flexDirection: "row", paddingBottom: split ? 14 : 0, paddingRight: split ? 14 : 0 }}>
-      <View style={{ display: drilling ? "none" : "flex", width: split ? left : "100%" }}>
+  const navigation = <Navigation queue={queue} counts={view.counts} go={go} capture={capture} disabled={state.disabled} />;
+  return <Frame.Provider value={{ gutter, compact, split }}>
+    <View style={fill} onLayout={event => setWidth(event.nativeEvent.layout.width)}>
+    {!drilling && <>
+      <Header search={search} setSearch={text => { setSearch(text); select(null); }} capture={capture} disabled={state.disabled} />
+      <ProjectTabs width={width} projects={data.projects} decisions={view.decisions} selected={project}
+        mode={compact ? prefs.phone : prefs.desktop} pinned={prefs.pinned} select={setProject}
+        open={() => { state.clearError(); setForm("settings"); }} />
+    </>}
+    <View style={{ ...fill, flexDirection: "row", paddingVertical: split ? 16 : 0, paddingRight: split ? 16 : 0 }}>
+      <View style={{ display: drilling ? "none" : "flex", width: left, minHeight: 0 }}>
+        {!compact && navigation}
         <List split={split} entries={entries} board={data} view={view} queue={queue} project={project} selected={active?.id}
           search={search} clearSearch={() => { setSearch(null); select(null); }}
-          filter={value => { setProject(value); select(null); }} go={go} open={open}
-          addProject={() => { state.clearError(); setForm("project"); }}
-          editIcons={() => { state.clearError(); setForm("icons"); }}
+          go={go} open={open}
           refresh={() => void state.board.refetch()} refreshing={state.board.isFetching}
           disabled={state.disabled} pending={state.pending} />
       </View>
-      {(active || split) && <View style={{ ...fill, backgroundColor: tone.paper, borderRadius: split ? 24 : 0, overflow: "hidden" }}>
+      {(active || split) && <View style={{ ...fill, backgroundColor: tone.paper, borderRadius: split ? 16 : 0, borderColor: tone.divider, borderWidth: split ? 1 : 0, overflow: "hidden" }}>
         {active ? <Details key={active.id} item={active} project={data.projects.find(p => p.id === active.projectId)}
           actions={form && form !== "assign" ? { ...state, error: null } : state}
-          patchStale={data.patch.stale} pin={() => select(active.id)} advance={advance} width={split ? width - left - 14 : width}
+          patchStale={data.patch.stale} pin={() => select(active.id)} advance={advance} width={split ? width - left - 16 : width}
           back={drilling ? () => { close(); select(null); } : undefined}
           assigning={form === "assign"} setAssigning={show => setForm(show ? "assign" : null)} />
           : <View style={{ ...fill, alignItems: "center", justifyContent: "center" }}>
@@ -105,6 +125,9 @@ function Workspace({ data, state }: { data: Board; state: ReturnType<typeof useD
       </View>}
     </View>
     {compact && !drilling && navigation}
+    {form === "settings" && <ProjectSettings projects={data.projects} selected={project} select={setProject}
+      values={prefs} save={save} actions={state} close={close} saving={saving}
+      add={() => setForm("project")} icons={() => setForm("icons")} />}
     {form === "icons" && <ProjectIcons projects={data.projects} projectId={project} actions={state} close={close} />}
     {form === "capture" && <Capture board={data} projectId={project} actions={state} close={close}
       onCreated={chosen => { setProject(chosen); go("todo"); }} />}
@@ -113,5 +136,6 @@ function Workspace({ data, state }: { data: Board; state: ReturnType<typeof useD
         result.projects.find(p => !view.names.has(p.id));
       setProject(added?.id ?? null); go("inbox");
     }} />}
-  </View>;
+    </View>
+  </Frame.Provider>;
 }

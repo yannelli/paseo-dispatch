@@ -4,16 +4,18 @@ import { Icon, TextInput } from "@getpaseo/plugin/client/ui";
 import { createContext, useContext, useState, type ReactNode, type Ref } from "react";
 import { Pressable, Text, View, type TextInput as NativeInput, type TextInputProps, type TextStyle } from "react-native";
 
+export const Frame = createContext({ gutter: 16, compact: true, split: false });
 export const Host = createContext<PluginScreenProps | null>(null);
 
 export function useUI() {
   const host = useContext(Host);
   if (!host) throw new Error("Missing Dispatch host");
   const { colors: c, fontSize: size } = host.theme;
-  const phone = host.layout.compact || host.layout.platform !== "web";
+  const frame = useContext(Frame);
+  const phone = frame.compact || host.layout.platform !== "web";
   const sm = Math.max(14, size?.sm ?? 14);
-  return { ...host, c, tone: palette(c.surface0), phone, sm, meta: Math.max(13, sm - 1), base: Math.max(15, size?.base ?? 16),
-    lg: size?.lg ?? 20, content: size?.content ?? 16, hit: phone ? 46 : 38 };
+  return { ...host, ...frame, c, tone: palette(c.surface0), phone, sm, meta: Math.max(13, sm - 1), base: Math.max(16, size?.base ?? 16),
+    lg: size?.lg ?? 20, content: size?.content ?? 16, hit: phone ? 44 : 36 };
 }
 
 export const row = { flexDirection: "row", alignItems: "center" } as const;
@@ -22,9 +24,9 @@ export const fill = { flex: 1, minWidth: 0, minHeight: 0 } as const;
 export function Ink({ children, muted, lines, style, heading }: {
   children: ReactNode; muted?: boolean; lines?: number; style?: TextStyle; heading?: 1 | 2;
 }) {
-  const { c, sm, tone } = useUI();
+  const { sm, tone } = useUI();
   return <Text accessibilityRole={heading ? "header" : undefined} aria-level={heading} numberOfLines={lines} style={[{
-    fontSize: sm, color: muted ? tone.muted : c.foreground, fontVariant: ["tabular-nums"],
+    fontSize: sm, color: muted ? tone.muted : tone.selectedInk, fontVariant: ["tabular-nums"],
   }, style]}>{children}</Text>;
 }
 
@@ -36,20 +38,20 @@ type ButtonProps = {
 
 export function Button({ label, onPress, icon, leading, iconOnly, primary, disabled, outlined,
   selected, expand, small, tonal, link }: ButtonProps) {
-  const { c, tone, hit, sm, meta } = useUI();
+  const { tone, hit, sm, meta } = useUI();
   const [focus, setFocus] = useState(false);
   const [hovered, setHovered] = useState(false);
-  const color = primary ? tone.onPrimary : selected || tonal ? tone.selectedInk : outlined || link ? tone.primary : c.foreground;
+  const color = primary ? tone.onPrimary : selected || tonal ? tone.selectedInk : link ? tone.muted : tone.primary;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label}
       accessibilityState={{ disabled, selected }} disabled={disabled} onPress={onPress}
       onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}
       onHoverIn={() => setHovered(true)} onHoverOut={() => setHovered(false)}
       style={({ pressed }) => ({
-        ...row, justifyContent: "center", gap: small ? 5 : 7, minHeight: primary || tonal || outlined ? Math.max(hit, 44) : hit,
+        ...row, justifyContent: "center", gap: small ? 4 : 8, minHeight: primary ? Math.max(hit, 40) : hit,
         minWidth: iconOnly ? hit : undefined, flex: expand ? 1 : undefined, flexShrink: iconOnly ? 0 : 1,
-        paddingHorizontal: iconOnly ? 0 : small ? 9 : primary || tonal || outlined ? 15 : 10,
-        borderRadius: 30, borderWidth: 1,
+        paddingHorizontal: iconOnly || link ? 0 : small ? 8 : 12,
+        borderRadius: iconOnly && primary ? 12 : 8, borderWidth: 1,
         borderColor: focus ? tone.primary : outlined ? tone.outline : "transparent",
         opacity: disabled ? 0.48 : pressed ? 0.72 : hovered && primary ? 0.88 : 1,
         backgroundColor: primary ? tone.primary : selected || tonal ? tone.selected : hovered ? tone.field : "transparent",
@@ -69,7 +71,7 @@ export function Field({ inputRef, ...props }: TextInputProps & { inputRef?: Ref<
       onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}
       style={{ minHeight: hit, color: c.foreground, fontSize: phone ? base : sm,
         paddingHorizontal: 14, paddingVertical: 10, minWidth: 0,
-        borderRadius: 14, borderWidth: 1, backgroundColor: tone.subtle,
+        borderRadius: 8, borderWidth: 1, backgroundColor: tone.subtle,
         borderColor: focus ? tone.primary : tone.divider }} {...props} />
   );
 }

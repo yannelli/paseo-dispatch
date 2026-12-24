@@ -37,10 +37,10 @@ test("inbox shows only decisions and reviews with urgent questions first", () =>
 test("inbox headings count reviews separately from decisions within a project", () => {
   const view = ledger(board, "patch", "inbox", "");
   assert.deepEqual(grouping(view.live, "inbox", false, view.counts), [
-    { heading: "3 decisions", last: false },
+    { heading: "Decisions", count: 3, last: false },
     { heading: null, last: false },
     { heading: null, last: true },
-    { heading: "1 to review", last: true },
+    { heading: "Reviews", count: 1, last: true },
   ]);
   const empty = ledger(board, "pi-rust", "inbox", "");
   assert.deepEqual(grouping(empty.live, "inbox", false, empty.counts), []);

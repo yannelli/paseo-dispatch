@@ -6,7 +6,7 @@ import { category, priority } from "../shared/visuals";
 import { MarkIcon, SymbolIcon } from "./marks";
 import { priorities, symbols } from "./symbols";
 import type { Save } from "./queries";
-import { Button, Field, Host, Ink, Warning, row, useUI } from "./ui";
+import { Button, Field, Frame, Host, Ink, Warning, row, useUI } from "./ui";
 
 export type Actions = {
   save: Save; disabled: boolean; pending: boolean; error: string | null; clearError: () => void;
@@ -16,10 +16,11 @@ type Common = { actions: Actions; close: () => void };
 
 export function Form({ actions, close, title, children }: Common & { title: string; children: ReactNode }) {
   const host = useContext(Host);
+  const frame = useContext(Frame);
   // Paseo mounts phone sheets outside the plugin's component tree.
   return <Modal open title={title} onOpenChange={open => { if (!open && !actions.pending) close(); }}>
     <Modal.Content>
-      <Host.Provider value={host}>{children}</Host.Provider>
+      <Host.Provider value={host}><Frame.Provider value={frame}>{children}</Frame.Provider></Host.Provider>
     </Modal.Content>
   </Modal>;
 }

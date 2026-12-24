@@ -1,3 +1,4 @@
+import { Icon } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { age, type Entry } from "./board";
@@ -7,12 +8,12 @@ import { priorities, rowSymbol, stateSymbol, symbols, tint } from "./symbols";
 import { fill, Ink, row, useUI } from "./ui";
 
 type Props = {
-  entry: Entry; project: string; selected: boolean; first: boolean; last: boolean;
+  entry: Entry; project: string; selected: boolean; last: boolean;
   pending: boolean; open: () => void;
 };
 
-export function QueueRow({ entry: { item, event }, project, first, last, selected, pending, open }: Props) {
-  const { c, tone, sm, base, meta, phone } = useUI();
+export function QueueRow({ entry: { item, event }, project, last, selected, pending, open }: Props) {
+  const { c, tone, sm, base, meta, gutter, split } = useUI();
   const [hover, setHover] = useState(false);
   const [focus, setFocus] = useState(false);
   const decision = !event && item.status === "decision";
@@ -32,39 +33,37 @@ export function QueueRow({ entry: { item, event }, project, first, last, selecte
   const label = risk ? "Risk" : decision ? "Question" : item.category && !event ? symbols[item.category].label : null;
   const urgent = decision || review;
   const summary = question || advice;
-  const top = first ? 20 : 5;
-  const bottom = last ? 20 : 5;
-  const ink = selected ? tone.selectedInk : c.foreground;
+  const inset = split ? 16 : 8;
+  const accent = risk ? tone.red : decision ? tone.amber : tone.review;
   return <Pressable accessibilityRole="button" accessibilityState={{ selected, disabled: pending }}
     accessibilityLabel={[status, source, item.category, priority?.label, title, summary, elapsed].filter(Boolean).join(", ")}
     disabled={pending} onPress={open} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}
     onHoverIn={() => setHover(true)} onHoverOut={() => setHover(false)}
     style={({ pressed }) => ({
-      flexDirection: "row", gap: 12, marginHorizontal: 14, marginBottom: 3, paddingHorizontal: 14,
-      paddingVertical: urgent && !phone ? 16 : 13, borderTopLeftRadius: top, borderTopRightRadius: top,
-      borderBottomLeftRadius: bottom, borderBottomRightRadius: bottom,
-      borderWidth: 1, borderColor: focus && !selected ? tone.primary : "transparent",
-      backgroundColor: pressed || selected ? tone.selected : hover ? tone.field : tone.paper,
+      flexDirection: "row", gap: 12, marginHorizontal: gutter - inset, paddingHorizontal: inset,
+      paddingVertical: urgent ? 16 : 12, borderRadius: 12,
+      backgroundColor: pressed || selected ? tone.selected : hover || focus ? tone.field : "transparent",
       opacity: pending && selected ? 0.65 : 1,
     })}>
-    <View style={{ alignItems: "center", justifyContent: "center",
-      width: urgent ? 34 : 26, height: risk ? 34 : 24, borderRadius: 11,
-      backgroundColor: risk ? tone.danger : "transparent" }}>
+    {!last && !selected && <View style={{ position: "absolute", bottom: 0, left: inset + 32, right: inset,
+      height: 1, backgroundColor: tone.divider }} />}
+    <View style={{ width: 20, height: 24, alignItems: "center", justifyContent: "center" }}>
       {mark && !event && item.status === "todo" ? <MarkIcon mark={mark} size={20} />
-        : <SymbolIcon spec={spec} size={urgent ? 22 : 18} />}
+        : urgent ? <Icon name={spec.name} size={19} color={accent} /> : <SymbolIcon spec={spec} size={18} />}
     </View>
-    <View style={{ ...fill, gap: urgent ? 6 : 4 }}>
+    <View style={{ ...fill, gap: 4 }}>
       <View style={{ ...row, alignItems: "flex-start", gap: 8 }}>
-        <Ink style={{ ...fill, color: ink, fontWeight: "600", fontSize: urgent ? Math.max(17, base + 1) : base,
-          lineHeight: Math.max(21, base + 5) }}>{title}</Ink>
+        <Ink style={{ ...fill, fontWeight: "600", fontSize: base, letterSpacing: -0.25,
+          lineHeight: base + 8 }}>{title}</Ink>
         <Ink muted style={{ fontSize: meta, paddingTop: 2 }}>{elapsed}</Ink>
       </View>
       {!!summary && summary !== item.title &&
-        <Ink lines={3} style={{ fontSize: sm, lineHeight: sm + 6 }}>{summary}</Ink>}
-      <View style={{ ...row, flexWrap: "wrap", columnGap: 9, rowGap: 5 }}>
+        <Ink lines={3} style={{ fontSize: Math.max(15, sm), color: tone.copy, lineHeight: 24 }}>{summary}</Ink>}
+      <View style={{ ...row, flexWrap: "wrap", columnGap: 8, rowGap: 4 }}>
         {label && <Ink style={{ fontSize: meta, fontWeight: "600",
           color: risk ? tone.red : decision ? tone.amber : tone.muted }}>{label}</Ink>}
-        <Ink muted style={{ fontSize: meta, flexShrink: 1 }}>{source}</Ink>
+        {label && <Ink muted>·</Ink> }
+        <Ink muted style={{ fontSize: meta, lineHeight: 20, flexShrink: 1 }}>{source}</Ink>
         {priority && <SymbolLabel spec={priority} />}
         {!urgent && (event || item.status !== "todo") &&
           <Ink lines={1} style={{ fontSize: meta, flexShrink: 1, fontWeight: "500",

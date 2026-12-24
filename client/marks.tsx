@@ -45,12 +45,12 @@ export function MarkIcon({ mark, size = 17 }: { mark: Mark; size?: number }) {
 }
 
 function AutomaticIcon({ project, size }: { project: Project; size: number }) {
-  const { host, c } = useUI();
+  const { host, c, tone } = useUI();
   const [match] = useProjects(matchingProjects(project, host.id));
   if (match) return <ProjectIcon project={match} displayName={project.name} size={size} />;
   if (project.agentIcon) return <MarkIcon mark={project.agentIcon} size={size} />;
   if (project.id === "patch" || project.id === "pi-rust") {
-    return <MarkIcon mark={{ preset: project.id === "patch" ? "review" : "code" }} size={size} />;
+    return <Icon name={project.id === "patch" ? "GitPullRequest" : "CodeXml"} size={size} color={tone.muted} />;
   }
   return <View style={{ height: size, width: size, borderRadius: 4, backgroundColor: c.surface2,
     alignItems: "center", justifyContent: "center" }}>

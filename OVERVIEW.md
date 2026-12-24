@@ -1,10 +1,12 @@
 # Dispatch
 
-Open Dispatch from the sidebar or Command Center. The inbox puts risky or ambiguous decisions first. Search across projects, add a task, assign it, or mark it handled. Mark handled (Done on phones) only updates Dispatch.
+Open Dispatch from the sidebar or Command Center. The inbox puts risky or ambiguous decisions first. Search across projects, add a task, assign it, or mark it handled. Mark handled (Done on small phones) only updates Dispatch.
+
+All shows every project. The project tabs below the header filter Inbox, Tasks, Activity and search. Select Project settings or More to find or pin a project. Adaptive tightens spacing before showing More. Scroll keeps All fixed while projects scroll. More keeps full gaps. Stack wraps projects onto extra rows. Dispatch saves the selection, pins and separate phone and desktop layouts on this device.
 
 ## Project access
 
-The PR attention project reads Patch’s saved reports from ~/automations/pr-attention. Refresh rereads the report without starting a scan. A changed PR head or updated thread returns to the inbox. Select Patch to see the latest 14 logged runs. A missing report keeps the last good data and shows a warning.
+The PR attention project reads Patch’s saved reports from ~/automations/pr-attention. Refresh rereads the report without starting a scan. A changed PR head or updated thread returns to the inbox. Select the Patch avatar to see the latest 14 logged runs and refresh. A missing report keeps the last good data and shows a warning.
 
 The pi-rust project covers ~/automations/pi-rust-lead, ~/workspace/pi-rust and ~/workspace/pi-rust-extensions. It includes matching Patch entries and project tasks. Dispatch does not change the lead’s locks, schedules or reports.
 
@@ -20,7 +22,11 @@ Agents use dispatch_update with category and priority. On add, kind can be todo 
 
 ## Handoffs
 
-Assignment queues a message for a connected project agent or starts a new Codex agent using GPT-6.3 Astra at XHigh in auto mode. New work requires a configured provider. The agent receives an item ID and reads its project’s task data. Reassigning a row does not stop an already running agent. Saving a note keeps a question open. Use Reply & assign to send your answer.
+Assign queues a message for a connected project agent without changing its settings. New agent lets you review or change the harness, model, effort and permissions before confirming. Dispatch uses the device’s New Agent preferences when available. Otherwise it prefers Pi if available and uses the harness defaults. Pi manages permissions itself. Overrides apply to this assignment only.
+
+Paseo delivers both tools over its own agent transport. On Pi, look up mcp__paseo__dispatch_list and mcp__paseo__dispatch_update through tool_search or codemode. Disabled tools stay disabled. If a session predates the plugin change, reopen it when idle.
+
+The agent receives an item ID and reads its project’s task data. Reassigning a row does not stop an already running agent. Saving a note keeps a question open. Use Reply & assign to send your answer.
 
 New PR attention agents work in the plugin’s reviews folder, outside Patch’s checkout. New pi-rust agents use a development checkout, never the scheduled lead folder.
 
