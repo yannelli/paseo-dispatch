@@ -1,0 +1,69 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { age, assign, github, ledger, move } from "../client/board.ts";
+
+const item = (id, status, day, fields = {}) => ({
+  id, status, projectId: "patch", title: id, revision: 4, history: [],
+  createdAt: `2026-12-0${day}T00:00:00Z`, updatedAt: `2026-12-0${day}T01:00:00Z`, ...fields,
+});
+const board = {
+  projects: [{ id: "patch", name: "Patch" }, { id: "pi-rust", name: "Pi Rust" }],
+  items: [
+    item("review", "inbox", 5, { ref: "org/ui#82" }),
+    item("clarify", "decision", 1, { reason: "ambiguous" }),
+    item("later", "decision", 4, { reason: "risk" }),
+    item("first", "decision", 2, { reason: "risk" }),
+    item("closed", "done", 1, { history: [{ at: "2026-12-08T00:00:00Z", actor: "A", text: "Fixed" }] }),
+    item("merged", "done", 7),
+    item("code", "working", 3, { owner: "Ada", projectId: "pi-rust" }),
+    item("wait", "watching", 1),
+    item("test", "todo", 5, { history: [{ at: "2026-12-06T00:00:00Z", actor: "B", text: "Added" }] }),
+  ],
+};
+const ids = rows => rows.map(row => row.item.id);
+
+test("inbox prioritizes risk then ambiguity and keeps resolutions below the horizon", () => {
+  const view = ledger(board, null, "inbox", "");
+  assert.deepEqual(ids(view.live), ["first", "later", "clarify", "review"]);
+  assert.deepEqual(ids(view.done), ["merged", "closed"]);
+  assert.deepEqual(view.counts, { inbox: 4, decision: 3, working: 1, watching: 1, todo: 1, done: 2, activity: 2 });
+  assert.equal(view.decisions.get("patch"), 3);
+});
+
+test("project filter scopes counts and activity uses event time", () => {
+  const view = ledger(board, "pi-rust", "inbox", "");
+  assert.equal(view.counts.inbox, 0);
+  assert.equal(view.counts.working, 1);
+  assert.deepEqual(view.done, []);
+  assert.deepEqual(ids(ledger(board, "patch", "activity", "").live), ["closed", "test"]);
+  assert.deepEqual(ids(ledger(board, "pi-rust", "working", "").live), ["code"]);
+});
+
+test("search spans queues including handled work while respecting the project", () => {
+  assert.deepEqual(ids(ledger(board, null, "todo", "  #82 ORG  ").live), ["review"]);
+  assert.deepEqual(ids(ledger(board, null, "activity", "Pi ada").live), ["code"]);
+  assert.deepEqual(ids(ledger(board, "patch", "inbox", "Ada").live), []);
+  assert.deepEqual(ids(ledger(board, null, "inbox", "fixed").done), ["closed"]);
+});
+
+test("assignment and local moves preserve the reviewed revision and optional answer", () => {
+  const target = board.items[1];
+  assert.deepEqual(assign(target, "new", "  Keep both "), {
+    action: "assign", agentId: "new", id: "clarify", revision: 4, note: "Keep both",
+  });
+  assert.deepEqual(move(target, "done", "   "), { action: "move", id: "clarify", revision: 4, status: "done" });
+  assert.equal(move(target, "done", " Approved ").note, "Approved");
+});
+
+test("only HTTPS GitHub repository links are actionable", () => {
+  assert.ok(github("https://github.com/org/repo/pull/2"));
+  for (const url of [null, "http://github.com/o/r/issues/2", "https://github.com@evil.com/o/r/2",
+    "https://github.com.example.org/o/r/2", "javascript:alert(1)"]) assert.equal(github(url), false);
+});
+
+test("ages use ISO instants across time zones", () => {
+  const now = Date.parse("2026-12-01T12:00:00Z");
+  assert.equal(age("2026-12-01T06:12:00-05:00", now), "48m");
+  assert.equal(age("2026-11-29T12:00:00Z", now), "2d");
+  assert.equal(age("", now), "—");
+});
