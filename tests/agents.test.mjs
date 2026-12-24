@@ -168,6 +168,54 @@ test("handoff filters project, rechecks live cwd, queues and never sends contrib
   assert.equal(sent.length, 1);
 });
 
+test("reassign transfers ownership without releasing work or letting a copied prompt take it", async t => {
+  const { store, agent, open, call, root, other } = await setup(t);
+  const { structuredContent: { id } } = await call({ action: "add", title: "Review PR", note: "Keep the context." });
+  await call({ action: "claim", id, revision: 1 });
+  const replacement = { ...agent, id: "two", provider: "pi", title: "Dispatch assignment " + id };
+  const [list, update] = (await open(root, replacement.id)).tools;
+  const read = async () => (await list.execute({ id }, { agent: replacement })).structuredContent;
+  const finish = (revision) => update.execute({ action: "complete", id, revision, note: "Reviewed" }, { agent: replacement });
+  assert.equal((await read()).mine, false);
+  await assert.rejects(update.execute({ action: "claim", id, revision: 2 }, { agent: replacement }), /Already claimed/);
+  await assert.rejects(finish(2), /Only the assigned/);
+
+  const api = { agents: {
+    list: async () => ({ entries: [{ agent: replacement }], pageInfo: { hasMore: false } }),
+    ref: () => ({ refresh: async () => ({ agent: replacement }), send: async () => { throw Error("Offline"); } }),
+  } };
+  const transfer = { action: "assign", id, revision: 2, agentId: "two", replaceAgentId: "one", note: "Save the review." };
+  const send = (options = {}) => store.transaction(b => apply(b, change.parse({ ...transfer, ...options }), api, store));
+  await assert.rejects(send({ replaceAgentId: undefined }), /current owner/);
+  await assert.rejects(send({ replaceAgentId: "other" }), /current owner/);
+  await assert.rejects(send({ agentId: "one" }), /different agent/);
+  replacement.cwd = other;
+  await assert.rejects(send(), /unavailable/);
+  replacement.cwd = root;
+  await assert.rejects(send(), /Offline/);
+  assert.equal(store.read().items[0].agentId, "one");
+  assert.equal(store.read().items[0].revision, 2);
+
+  const delivered = [];
+  api.agents.ref = () => ({ refresh: async () => ({ agent: replacement }), send: async (...args) => delivered.push(args) });
+  const results = await Promise.allSettled([send(), send()]);
+  assert.equal(results[0].status, "fulfilled");
+  assert.match(results[1].reason.message, /changed/);
+  assert.equal(delivered.length, 1);
+  assert.deepEqual(delivered[0][1], { activeTurnBehavior: "queue" });
+  assert.doesNotMatch(delivered[0][0], /Save the review|Keep the context/);
+  const row = await read();
+  assert.equal(row.mine, true);
+  assert.equal(row.status, "working");
+  assert.equal(row.revision, 3);
+  assert.match(row.latest.text, /Reassigned from Agent A .* to pi .*Save the review/);
+  assert.equal(row.history[1].text, "Claimed");
+  await assert.rejects(call({ action: "release", id, revision: 3, note: "Late" }), /Only the assigned/);
+  await finish(3);
+  assert.equal((await read()).status, "done");
+  await assert.rejects(send({ revision: 4, replaceAgentId: "two" }), /Assignment changed/);
+});
+
 const launch = { provider: "pi", model: "local/test", thinkingOptionId: "high" };
 function launchApi(create, disabledTools = []) {
   const model = { id: "local/test", label: "Test", thinkingOptions: [{ id: "high", label: "High" }] };
@@ -236,4 +284,15 @@ test("new handoff uses the safe project checkout and preserves tasks on a failed
     return { id: "new-agent" };
   });
   assert.equal(store.read().items[0].agentId, "new-agent");
+
+  const replace = create => store.transaction(b => apply(b, { action: "assign", id, revision: 2,
+    agentId: "new", replaceAgentId: "new-agent", launch }, launchApi(create), store));
+  await assert.rejects(replace(async () => { throw Error("Offline"); }), /Offline/);
+  assert.equal(store.read().items[0].agentId, "new-agent");
+  await replace(async options => {
+    assert.equal(options.idempotencyKey, `dispatch:${id}:2`);
+    assert.match(options.prompt, /reassignment/);
+    return { id: "replacement" };
+  });
+  assert.equal(store.read().items[0].agentId, "replacement");
 });

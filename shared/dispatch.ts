@@ -38,7 +38,9 @@ export const change = z.discriminatedUnion("action", [
   z.object({ action: z.literal("project"), name: singleLine.max(40), root: z.string().trim().min(1).max(500) }),
   target.extend({ action: z.literal("move"), status: z.enum(["todo", "watching", "done", "inbox"]), note: note.optional() }),
   target.extend({ action: z.literal("note"), note }),
-  target.extend({ action: z.literal("assign"), agentId: id, note: note.optional(), launch: launch.optional() })
+  target.extend({
+    action: z.literal("assign"), agentId: id, replaceAgentId: id.optional(), note: note.optional(), launch: launch.optional(),
+  })
     .strict().refine(input => (input.agentId === "new") === !!input.launch, "Check agent settings."),
 ]);
 export const candidate = z.object({ id, name: z.string(), status: z.string() });

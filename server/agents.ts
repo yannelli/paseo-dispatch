@@ -33,7 +33,7 @@ function act(row: Item, input: Exclude<Update, { action: "add" | "project_icon" 
   }
   const who = agent.title?.slice(0, 60) || agent.provider;
   if (input.action === "claim") {
-    if (row.agentId) throw new Error("Already claimed.");
+    if (row.agentId) throw new Error("Already claimed. Use Reassign in Dispatch → Working to change the owner.");
     row.agentId = agent.id;
     row.owner = who;
     row.status = "working";
@@ -89,7 +89,7 @@ function toolsFor(store: Store, project: Project, agentId: string) {
     }),
     defineAgentTool({
       name: "dispatch_update", title: "Update project task",
-      description: "Add a scoped todo or question. Claim work with its revision before progress, release, complete, or ask. Ask only for risk or ambiguity. Notes: one factual line, up to 240 characters.",
+      description: "Add a scoped todo or question. Claim only unassigned work. When mine is true use the latest revision for progress, release, complete, or ask. Ask only for risk or ambiguity. Notes: one factual line, up to 240 characters.",
       // MCP clients expect a top-level object. Enforce the action-specific fields on execution.
       input: z.object({
         action: z.enum(["add", "claim", "progress", "release", "complete", "ask", "project_icon"]),

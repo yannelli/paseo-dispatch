@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { load } from "./load.mjs";
 const { Store, current, create, record } = load("../server/store.ts");
+const { apply } = load("../server/changes.ts");
 const { overdue, readPatch } = load("../server/patch.ts");
 
 function setup(t) {
@@ -57,6 +58,18 @@ test("imports the real Patch format without editing it; recovers stale data", as
   assert.equal(next.items[0].status, "inbox");
   assert.equal(next.items[0].revision, 3);
   assert.equal(next.patch.error, null);
+});
+
+test("stale Patch coverage blocks a confirmed reassignment", async t => {
+  const { store, state, file } = setup(t);
+  const { items: [row] } = await store.transaction(b => {
+    Object.assign(b.items[0], { status: "working", owner: "Astra", agentId: "original" });
+  });
+  writeFileSync(file, JSON.stringify({ ...state, last_run: "2025-01-01T00:00:00Z" }));
+  utimesSync(file, 2, 2);
+  await assert.rejects(store.transaction(b => apply(b, { action: "assign", id: row.id, revision: row.revision,
+    replaceAgentId: "original", agentId: "replacement" }, {}, store)), /Refresh Patch/);
+  assert.equal(store.read().items[0].agentId, "original");
 });
 
 test("keeps the GitHub title beyond the short inbox label", t => {
