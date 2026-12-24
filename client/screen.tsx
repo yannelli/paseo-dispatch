@@ -73,7 +73,7 @@ function Workspace({ data, state }: { data: Board; state: ReturnType<typeof useD
   return <View style={{ ...fill, flexDirection: "row" }} onLayout={event => setWidth(event.nativeEvent.layout.width)}>
     <View style={{ display: drilling ? "none" : "flex", width: split ? left : "100%",
       borderRightWidth: split ? 1 : 0, borderColor: c.border }}>
-      <List board={data} view={view} queue={queue} project={project} selected={active?.id}
+      <List entries={entries} board={data} view={view} queue={queue} project={project} selected={active?.id}
         search={search} setSearch={text => { setSearch(text); select(null); }}
         filter={value => { setProject(value); select(null); }} go={go} open={open}
         capture={capture} addProject={() => { state.clearError(); setForm("project"); }}

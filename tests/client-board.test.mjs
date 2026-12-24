@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { age, assign, canAssign, github, ledger, move } from "../client/board.ts";
+import { load } from "./load.mjs";
+const { age, assign, canAssign, github, ledger, move } = load("../client/board.ts");
 
 const item = (id, status, day, fields = {}) => ({
   id, status, projectId: "patch", title: id, revision: 4, history: [],
@@ -22,12 +23,28 @@ const board = {
 };
 const ids = rows => rows.map(row => row.item.id);
 
-test("inbox prioritizes risk then ambiguity and keeps resolutions below the horizon", () => {
+test("inbox shows only decisions and reviews with urgent questions first", () => {
   const view = ledger(board, null, "inbox", "");
   assert.deepEqual(ids(view.live), ["first", "later", "clarify", "review"]);
-  assert.deepEqual(ids(view.done), ["merged", "closed"]);
+  assert.deepEqual(view.done, []);
+  assert.deepEqual(ids(ledger(board, null, "done", "").done), ["merged", "closed"]);
   assert.deepEqual(view.counts, { inbox: 4, decision: 3, working: 1, watching: 1, todo: 1, done: 2, activity: 2 });
   assert.equal(view.decisions.get("patch"), 3);
+});
+
+test("an empty inbox never auto-selects completed work", () => {
+  const view = ledger({ ...board, items: [board.items[4]] }, null, "inbox", "");
+  assert.equal(view.counts.done, 1);
+  assert.deepEqual([...view.live, ...view.done], []);
+});
+
+test("both the short subject and the original title are searchable", () => {
+  const source = { ...board, items: [item("source", "done", 1, {
+    title: "createSession() returns {id, data} instead of the expected id",
+  })] };
+  for (const query of ["return format", "expected id"]) {
+    assert.deepEqual(ids(ledger(source, null, "inbox", query).done), ["source"]);
+  }
 });
 
 test("project filter scopes counts and activity uses event time", () => {

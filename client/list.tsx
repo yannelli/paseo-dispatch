@@ -1,13 +1,15 @@
-import { FlatList, ScrollView } from "@getpaseo/plugin/client/ui";
+import { FlatList, Icon, ScrollView } from "@getpaseo/plugin/client/ui";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, View, type FlatList as NativeList } from "react-native";
 import type { Board, Item } from "../shared/dispatch";
-import { age, holder, labels, queues, type Entry, type Ledger, type Queue } from "./board";
-import { Horizon, PatchAlert, Rail } from "./rail";
+import { queues, type Entry, type Ledger, type Queue } from "./board";
+import { period } from "./brief";
+import { PatchAlert, PatchStatus } from "./patch-status";
+import { QueueRow } from "./queue-row";
 import { Button, Field, Ink, fill, row, useUI } from "./ui";
 
 type Props = {
-  board: Board; view: Ledger; queue: Queue; project: string | null; selected?: string;
+  entries: Entry[]; board: Board; view: Ledger; queue: Queue; project: string | null; selected?: string;
   search: string | null; setSearch: (value: string | null) => void;
   filter: (id: string | null) => void; go: (queue: Queue) => void;
   open: (item: Item) => void; capture: () => void; addProject: () => void;
@@ -15,30 +17,74 @@ type Props = {
 };
 
 const empty: Record<Queue, string> = {
-  inbox: "Nothing waiting for you.", todo: "No tasks yet.", working: "No assigned work.",
+  inbox: "No reviews or decisions.", todo: "No tasks yet.", working: "No assigned work.",
   watching: "Nothing on watch.", done: "Nothing handled yet.", activity: "No activity yet.",
 };
+const main = ["inbox", "todo", "activity"] as const;
+const extra = ["working", "watching", "done"] as const;
+const icons = { working: "Bot", watching: "Clock", done: "CheckCheck" };
 
-export function List({ board, view, queue, project, selected, search, setSearch, filter, go,
+function QueueLinks({ counts, go }: { counts: Ledger["counts"]; go: Props["go"] }) {
+  const { c, base } = useUI();
+  return <View style={{ marginTop: 8, marginHorizontal: 16 }}>
+    {extra.map(key => !counts[key] ? null :
+      <Pressable key={key} accessibilityRole="button" accessibilityLabel={`${queues[key]} ${counts[key]}`}
+        onPress={() => go(key)} style={({ pressed }) => ({
+          ...row, gap: 10, minHeight: 52, borderBottomWidth: 1, borderColor: c.border,
+          backgroundColor: pressed ? c.surface2 : "transparent",
+        })}>
+        <Icon name={icons[key]} size={17} color={c.foregroundMuted} />
+        <Ink style={{ flex: 1, fontSize: base }}>{queues[key]}</Ink>
+        <Ink muted style={{ fontSize: base }}>{counts[key]}</Ink>
+        <Icon name="ChevronRight" size={16} color={c.foregroundMuted} />
+      </Pressable>)}
+  </View>;
+}
+
+function Section({ label, date }: { label: string; date?: boolean }) {
+  const { c, base } = useUI();
+  return <View accessibilityRole="header" aria-level={2} style={{
+    paddingHorizontal: 16, paddingTop: date ? 12 : 18, paddingBottom: 10,
+    backgroundColor: date ? c.surface1 : c.surface0,
+  }}>
+    <Ink style={{ fontSize: date ? 14 : Math.max(18, base + 2), fontWeight: "600" }}>{label}</Ink>
+  </View>;
+}
+
+export function List({ board, view, queue, project, selected, entries, search, setSearch, filter, go,
   open, capture, addProject, refresh, refreshing, disabled, pending }: Props) {
-  const { c, meta, phone } = useUI();
-  const { live, done, counts, names } = view;
+  const { c, phone } = useUI();
+  const { counts, names } = view;
   const [more, setMore] = useState(false);
-  const list = useRef<NativeList<Entry | "horizon">>(null);
+  const list = useRef<NativeList<Entry>>(null);
   const searching = !!search?.trim();
   const inbox = queue === "inbox" && !searching;
-  const rows: (Entry | "horizon")[] = [...live, "horizon", ...done];
-  const main = ["inbox", "todo", "activity"] as const;
-  const extra = ["working", "watching", "done"] as const;
   const patch = board.patch;
   const issue = patch.stale || !!patch.error || !patch.lastRun;
   useEffect(() => { list.current?.scrollToOffset({ offset: 0, animated: false }); }, [queue, project, search]);
   useEffect(() => {
     if (!selected) return;
-    const index = rows.findIndex(entry => entry !== "horizon" && entry.item.id === selected);
+    const index = entries.findIndex(entry => entry.item.id === selected);
     if (index > 0) list.current?.scrollToIndex({ index, viewPosition: 0.5, animated: false });
   }, [selected]);
   function change(next: Queue) { setMore(false); go(next); }
+  function heading(entry: Entry, index: number) {
+    const previous = entries[index - 1];
+    if (entry.event) {
+      const label = period(entry.event.at);
+      return previous?.event && period(previous.event.at) === label ? null : <Section date label={label} />;
+    }
+    if (inbox) {
+      if (previous?.item.status === entry.item.status) return null;
+      return <Section label={entry.item.status === "decision"
+        ? `${counts.decision} decision${counts.decision === 1 ? "" : "s"}`
+        : `${counts.inbox - counts.decision} to review`} />;
+    }
+    if (index === 0) return <Section label={searching ? "Results" : queues[queue]} />;
+    if (searching && entry.item.status === "done" && previous.item.status !== "done") {
+      return <Section label="Handled" />;
+    }
+  }
   return <View style={fill}>
     <View style={{ ...row, minHeight: 48, paddingHorizontal: 8, borderBottomWidth: 1, borderColor: c.border }}>
       {search !== null ? <>
@@ -48,7 +94,7 @@ export function List({ board, view, queue, project, selected, search, setSearch,
         <Button label="Close search" icon="X" iconOnly onPress={() => setSearch(null)} />
       </> : <>
         <ScrollView horizontal style={fill} showsHorizontalScrollIndicator={false} contentContainerStyle={{ ...row }}>
-          {main.map(key => <Button key={key} label={key === "todo" && counts.todo ? `Tasks ${counts.todo}` : queues[key]} selected={key === queue}
+          {main.map(key => <Button tab key={key} label={key === "todo" && counts.todo ? `Tasks ${counts.todo}` : queues[key]} selected={key === queue}
             onPress={() => change(key)} />)}
           <Button label="More queues" icon={more ? "ChevronUp" : "ChevronDown"} iconOnly
             selected={more || extra.some(key => key === queue)} onPress={() => setMore(!more)} />
@@ -61,79 +107,37 @@ export function List({ board, view, queue, project, selected, search, setSearch,
       {extra.map(key => <Button key={key} small label={`${queues[key]} ${counts[key]}`} selected={key === queue}
         onPress={() => change(key)} />)}
     </View>}
-    <View style={{ ...row, minHeight: phone ? 48 : 44, paddingHorizontal: 10, gap: 8,
+    <View style={{ ...row, minHeight: phone ? 52 : 46, paddingHorizontal: 8, gap: 8, backgroundColor: c.surface1,
       borderBottomWidth: 1, borderColor: c.border }}>
-      <Rail />
       <ScrollView horizontal style={fill} showsHorizontalScrollIndicator={false} contentContainerStyle={{ ...row, gap: 2 }}>
-        <Button label="All" small selected={project === null} onPress={() => filter(null)} />
-        {board.projects.map(p => <Button key={p.id} small selected={project === p.id}
+        <Button label="All" selected={project === null} onPress={() => filter(null)} />
+        {board.projects.map(p => <Button key={p.id} selected={project === p.id}
           label={p.name + (view.decisions.has(p.id) ? `  ${view.decisions.get(p.id)}` : "")}
           onPress={() => filter(p.id)} />)}
       </ScrollView>
       <Button iconOnly icon="FolderPlus" label="Add project" disabled={disabled} onPress={addProject} />
     </View>
-    <FlatList ref={list} style={fill} data={rows} keyboardShouldPersistTaps="handled"
-      keyExtractor={(entry, index) => entry === "horizon" ? "horizon" :
-        entry.event ? `event-${index}-${entry.item.id}` : "item-" + entry.item.id}
+    <FlatList ref={list} style={fill} data={entries} keyboardShouldPersistTaps="handled"
+      keyExtractor={({ item, event }, index) => event ? `event-${index}-${item.id}` : item.id}
       onScrollToIndexFailed={info => list.current?.scrollToOffset({
         offset: info.averageItemLength * info.index, animated: false,
       })}
-      ListHeaderComponent={<>
-        {inbox && <PatchAlert patch={patch} />}
-        <View style={{ ...row, gap: 8, paddingHorizontal: 16, minHeight: 36 }}>
-          <Ink style={{ fontWeight: "600" }}>{searching ? "Results" : inbox && counts.decision ? "Decisions" : queues[queue]}</Ink>
-          <Ink muted>{searching ? live.length + done.length : inbox && counts.decision ? counts.decision : counts[queue]}</Ink>
-          {inbox && counts.decision > 0 && <Ink muted style={{ flex: 1, textAlign: "right", fontSize: meta }}>{counts.inbox - counts.decision} in inbox</Ink>}
-        </View>
-        {!live.length && !(done.length && (searching || queue === "done")) && !(issue && inbox) &&
-          <View style={{ paddingHorizontal: 16, paddingVertical: 12, alignItems: "flex-start", gap: 8 }}>
-            <Ink muted>{searching ? "No matches." : empty[queue]}</Ink>
-            {searching ? <Button label="Clear search" outlined onPress={() => setSearch(null)} />
-              : queue === "todo" || inbox ? <Button label="Add task" outlined icon="Plus" disabled={disabled} onPress={capture} /> : null}
-          </View>}
+      ListHeaderComponent={inbox ? <PatchAlert patch={patch} /> : null}
+      ListEmptyComponent={issue && inbox ? null :
+        <View style={{ padding: 20, alignItems: "flex-start", gap: 12 }}>
+          <Ink muted>{searching ? "No matches." : empty[queue]}</Ink>
+          {searching ? <Button label="Clear search" outlined onPress={() => setSearch(null)} />
+            : queue === "todo" || inbox ? <Button label="Add task" outlined icon="Plus" disabled={disabled} onPress={capture} /> : null}
+        </View>}
+      renderItem={({ item: entry, index }) => <>
+        {heading(entry, index)}
+        <QueueRow entry={entry} project={names.get(entry.item.projectId) ?? entry.item.projectId}
+          selected={entry.item.id === selected} pending={pending} open={() => open(entry.item)} />
       </>}
-      renderItem={({ item: entry }) => entry === "horizon" ? <>
-        {inbox && (counts.working > 0 || counts.watching > 0) && <View style={{ ...row, paddingHorizontal: 8 }}>
-          <Button label={`Working ${counts.working}`} icon="Bot" small onPress={() => change("working")} />
-          <Button label={`Watching ${counts.watching}`} icon="Clock" small onPress={() => change("watching")} />
-        </View>}
-        {inbox && <Horizon patch={patch} refresh={refresh} busy={refreshing || pending} />}
-        {done.length > 0 && queue !== "done" && <View style={{ ...row, paddingHorizontal: 8 }}>
-          <Button label={`Handled ${done.length}`} small icon="CheckCheck" onPress={() => change("done")} />
-        </View>}
-      </> : <Line entry={entry} project={names.get(entry.item.projectId) ?? entry.item.projectId}
-        selected={entry.item.id === selected} pending={pending} open={() => open(entry.item)} />}
+      ListFooterComponent={inbox ? <>
+        <QueueLinks counts={counts} go={change} />
+        <PatchStatus patch={patch} refresh={refresh} busy={refreshing || pending} />
+      </> : null}
     />
   </View>;
-}
-
-function Line({ entry: { item, event }, project, selected, pending, open }: {
-  entry: Entry; project: string; selected: boolean; pending: boolean; open: () => void;
-}) {
-  const { phone, c, sm, base, meta } = useUI();
-  const [hover, setHover] = useState(false);
-  const [focus, setFocus] = useState(false);
-  const decision = !event && item.status === "decision";
-  const done = !event && item.status === "done";
-  const info = event ? [event.actor, item.title] : [project, item.ref, decision ? holder(item) : item.owner];
-  const time = event?.at ?? item.updatedAt;
-  return <Pressable accessibilityRole="button" accessibilityState={{ selected, disabled: pending }}
-    accessibilityLabel={[labels[item.status], holder(item), project, item.title, event?.text, age(time)].filter(Boolean).join(", ")}
-    disabled={pending} onPress={open} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}
-    onHoverIn={() => setHover(true)} onHoverOut={() => setHover(false)}
-    style={({ pressed }) => ({ ...row, gap: 8, paddingHorizontal: 8, paddingVertical: done ? 4 : 8,
-      minHeight: decision ? phone ? 126 : 88 : done ? phone ? 44 : 36 : 54,
-      borderWidth: 2, borderColor: focus ? c.foreground : "transparent", opacity: pending && selected ? 0.6 : 1,
-      backgroundColor: selected || pressed ? c.surface2 : hover ? c.surface1 : c.surface0 })}>
-    <Rail item={item} selected={selected} />
-    <View style={{ ...fill, gap: 4 }}>
-      <Ink lines={decision || event || item.status === "inbox" ? 2 : 1} muted={done && !selected}
-        style={{ fontSize: phone ? base : sm, fontWeight: done ? "400" : decision || item.status === "inbox" ? "600" : "500" }}>
-        {event?.text ?? item.title}
-      </Ink>
-      {decision && <Ink lines={2}>{item.question || item.summary}</Ink>}
-      {!done && <Ink lines={1} muted={!selected} style={{ fontSize: meta }}>{info.filter(Boolean).join("  ·  ")}</Ink>}
-    </View>
-    <Ink muted={!selected} style={{ fontSize: meta }}>{age(time)}</Ink>
-  </Pressable>;
 }

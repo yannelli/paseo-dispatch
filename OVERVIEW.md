@@ -4,7 +4,7 @@ Open Dispatch from the sidebar or Command Center. The inbox puts risky or ambigu
 
 ## Project access
 
-The PR attention project reads Patch’s saved reports from ~/automations/pr-attention. Refresh rereads the report without starting a scan. A changed PR head or updated thread returns to the inbox. The run strip covers the latest 14 logged runs. A missing report keeps the last good data and shows a warning.
+The PR attention project reads Patch’s saved reports from ~/automations/pr-attention. Refresh rereads the report without starting a scan. A changed PR head or updated thread returns to the inbox. Select Patch to see the latest 14 logged runs. A missing report keeps the last good data and shows a warning.
 
 The pi-rust project covers ~/automations/pi-rust-lead, ~/workspace/pi-rust and ~/workspace/pi-rust-extensions. It includes matching Patch entries and project tasks. Dispatch does not change the lead’s locks, schedules or reports.
 

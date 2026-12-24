@@ -17,7 +17,7 @@ type PatchState = z.infer<typeof stateSchema>;
 type Source = { token: string; row: Item };
 export type Snapshot = { run: string; count: number; sources: Source[] };
 
-function line(value: string, max = 100): string {
+function line(value: string, max: number): string {
   const flat = value.replace(/\s+/g, " ").trim();
   return flat.length <= max ? flat : flat.slice(0, max - 1).trimEnd() + "…";
 }
@@ -65,7 +65,7 @@ function source(folder: string, ref: string, state: PatchState, closed?: PatchSt
   const row: Item = {
     id: `patch:${ref}`, revision: 1, source: "patch", kind, ref,
     projectId: ["yannelli/pi-rust", "yannelli/pi-rust-extensions"].includes(repo) ? "pi-rust" : "patch",
-    url: `https://github.com/${repo}/${segment}/${number}`, title: line(title), summary: line(summary, 240),
+    url: `https://github.com/${repo}/${segment}/${number}`, title: line(title, 256), summary: line(summary, 240),
     ...(reviewed ? { review: reviewed.review } : {}),
     status, reason: null, owner: null, agentId: null, createdAt: date, updatedAt: date,
     history: [{ at: date, actor: "Patch", text: line(summary, 240) }],

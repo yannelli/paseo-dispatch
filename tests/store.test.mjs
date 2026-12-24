@@ -59,6 +59,15 @@ test("imports the real Patch format without editing it; recovers stale data", as
   assert.equal(next.patch.error, null);
 });
 
+test("keeps the GitHub title beyond the short inbox label", t => {
+  const { folder, state, file } = setup(t);
+  const title = "fix: " + "project ".repeat(15) + "end";
+  state.resolved = [{ key: "yannelli/project#3", state: "merged", at: "2026-12-22",
+    url: "https://github.com/yannelli/project/pull/3", title }];
+  writeFileSync(file, JSON.stringify(state));
+  assert.equal(readPatch(folder).sources.at(-1).row.title, title);
+});
+
 test("isolates pi-rust rows and rejects unsafe references", t => {
   const { folder, state, file } = setup(t);
   state.discussions = { "yannelli/pi-rust#45": "a" };

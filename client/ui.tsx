@@ -10,8 +10,8 @@ export function useUI() {
   if (!host) throw new Error("Missing Dispatch host");
   const { colors: c, fontSize: size } = host.theme;
   const phone = host.layout.compact || host.layout.platform !== "web";
-  const sm = size?.sm ?? 14;
-  return { ...host, c, phone, sm, meta: Math.max(11, sm - 2), base: size?.base ?? 16,
+  const sm = Math.max(14, size?.sm ?? 14);
+  return { ...host, c, phone, sm, meta: Math.max(13, sm - 1), base: Math.max(15, size?.base ?? 16),
     lg: size?.lg ?? 20, content: size?.content ?? 16, hit: phone ? 44 : 34 };
 }
 
@@ -30,11 +30,11 @@ export function Ink({ children, muted, lines, style }: {
 type ButtonProps = {
   label: string; icon?: string; iconOnly?: boolean; onPress: () => void;
   primary?: boolean; selected?: boolean; disabled?: boolean; outlined?: boolean;
-  expand?: boolean; small?: boolean;
+  expand?: boolean; small?: boolean; tab?: boolean;
 };
 
 export function Button({ label, onPress, icon, iconOnly, primary, disabled, outlined,
-  selected, expand, small }: ButtonProps) {
+  selected, expand, small, tab }: ButtonProps) {
   const { c, hit, sm, meta } = useUI();
   const [focus, setFocus] = useState(false);
   const [hovered, setHovered] = useState(false);
@@ -47,13 +47,14 @@ export function Button({ label, onPress, icon, iconOnly, primary, disabled, outl
       style={({ pressed }) => ({
         ...row, justifyContent: "center", gap: 5, minHeight: hit, minWidth: iconOnly ? hit : undefined,
         flex: expand ? 1 : undefined, flexShrink: iconOnly ? 0 : 1, paddingHorizontal: iconOnly ? 0 : 8,
-        borderRadius: 6, borderWidth: focus ? 2 : 1,
+        borderRadius: tab ? 0 : 6, borderWidth: focus ? 2 : 1,
+        ...(tab && { borderBottomWidth: 2, borderBottomColor: selected ? c.foreground : "transparent" }),
         borderColor: focus ? c.foreground : outlined ? c.border : "transparent",
         opacity: disabled ? 0.5 : pressed ? 0.75 : 1,
-        backgroundColor: primary ? c.accent : selected ? c.surface2 : hovered ? c.surface1 : "transparent",
+        backgroundColor: primary ? c.accent : selected && !tab ? c.surface2 : hovered ? c.surface1 : "transparent",
       })}>
       {icon && <Icon name={icon} size={iconOnly ? 17 : 15} color={color} />}
-      {!iconOnly && <Ink lines={1} style={{ color, fontSize: small ? meta : sm, fontWeight: "500", flexShrink: 1 }}>{label}</Ink>}
+      {!iconOnly && <Ink lines={1} style={{ color, fontSize: small ? meta : sm, fontWeight: selected ? "600" : "500", flexShrink: 1 }}>{label}</Ink>}
     </Pressable>
   );
 }

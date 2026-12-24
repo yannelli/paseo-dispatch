@@ -3,6 +3,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import type { Item } from "../shared/dispatch";
 import { age, canAssign, github, labels, move, type Move } from "./board";
+import { location, recommendation, subject } from "./brief";
 import { Assignment, type Actions } from "./forms";
 import { Button, Field, Ink, Warning, fill, row, useUI } from "./ui";
 import { openExternal } from "./web";
@@ -18,6 +19,7 @@ export function Details({ item, project, actions, width, advance, back, patchSta
   const [draft, setDraft] = useState("");
   const [revision, setRevision] = useState(item.revision);
   const [linkFailed, setLinkFailed] = useState(false);
+  const [showSource, setShowSource] = useState(false);
   const stale = (draft.length > 0 || assigning) && revision !== item.revision;
   const disabled = actions.disabled || stale;
   const assignable = canAssign(item, patchStale);
@@ -25,6 +27,10 @@ export function Details({ item, project, actions, width, advance, back, patchSta
   const settled = item.status === "done";
   const padding = phone ? 16 : width < 600 ? 24 : 32;
   const { agentId, url } = item;
+  const title = subject(item.title);
+  const advice = item.review && recommendation(item.summary);
+  const history = item.history.filter((event, index) => index !== item.history.length - 1 ||
+    (event.text !== item.summary && event.text !== item.question));
   const wide = width >= 960;
   function edit(text: string) {
     if (!draft && !assigning) {
@@ -61,8 +67,6 @@ export function Details({ item, project, actions, width, advance, back, patchSta
       <Ink muted style={{ fontSize: meta }}>{label}</Ink>
       <Ink style={{ flex: 1, fontSize: meta, textAlign: "right" }}>{value}</Ink>
     </View>)}
-    {agentId && navigation && <Button label="Open agent" icon="ArrowUpRight" outlined
-      onPress={() => navigation.openAgent({ agentId, serverId: host.id })} />}
   </View>;
   const mine = item.status === "todo";
   return <View style={fill}>
@@ -75,11 +79,11 @@ export function Details({ item, project, actions, width, advance, back, patchSta
       <View style={{ width: "100%", maxWidth: 680, flexShrink: 1, gap: 18 }}>
         <View style={{ gap: 6 }}>
           <View style={{ ...row, gap: 8 }}>
-            <Ink muted style={{ flex: 1, fontSize: meta }}>{[project, item.ref, age(item.updatedAt)].filter(Boolean).join("  ·  ")}</Ink>
+            <Ink muted style={{ flex: 1, fontSize: meta }}>{location(item, project)}  ·  {age(item.updatedAt)}</Ink>
             {github(url) && <Button label="GitHub" small icon="ExternalLink" onPress={open} />}
           </View>
           {linkFailed && <Warning message="Couldn’t open GitHub." retry={open} />}
-          <Ink style={{ fontSize: Math.max(lg, content + 4), fontWeight: "600" }}>{item.title}</Ink>
+          <Ink style={{ fontSize: Math.max(lg, content + 4), fontWeight: "600" }}>{title}</Ink>
           {item.status === "decision" && <Ink style={{ color: c.statusWarning, fontWeight: "600" }}>
             {item.reason === "risk" ? "Risk needs review" : "Needs clarification"}
           </Ink>}
@@ -98,12 +102,13 @@ export function Details({ item, project, actions, width, advance, back, patchSta
           {item.source === "patch" && patchStale &&
             <Ink style={{ fontSize: meta, color: c.statusWarning }}>Waiting for a current Patch report to assign.</Ink>}
         </View>}
-        {!!item.summary && item.summary !== item.question && <View style={{ gap: 5 }}>
-          {item.review && <Ink muted style={{ fontSize: meta, fontWeight: "600" }}>Patch recommends</Ink>}
-          <Ink style={{ fontSize: content, lineHeight: Math.round(content * 1.5) }}>{item.summary}</Ink>
-        </View>}
-        {item.review && <Review review={item.review} />}
-        {!wide && facts}
+        {agentId && navigation && <Button label="Open agent" icon="ArrowUpRight" outlined
+          onPress={() => navigation.openAgent({ agentId, serverId: host.id })} />}
+        {item.review ? <Review review={item.review} summary={item.summary} advice={advice} />
+          : !!item.summary && item.summary !== item.question && item.summary !== item.title &&
+            <Ink style={{ fontSize: content, lineHeight: Math.round(content * 1.5) }}>{item.summary}</Ink>}
+        {!item.ref && title !== item.title && <Ink>{item.title}</Ink>}
+        {!wide && !item.ref && facts}
         {!settled && <View style={{ gap: 8 }}>
           <Ink style={{ fontWeight: "600" }}>{item.status === "decision" ? "Your answer" : "Note"}</Ink>
           <Field value={draft} onChangeText={edit} maxLength={240} editable={!actions.pending}
@@ -115,9 +120,18 @@ export function Details({ item, project, actions, width, advance, back, patchSta
                 note: draft.trim() }, () => setDraft(""))} />
           </View>
         </View>}
-        {!!item.history.length && <View>
+        {item.ref && <View style={{ gap: 12 }}>
+          <Button label={showSource ? "Hide source" : "Source details"} icon={showSource ? "ChevronUp" : "ChevronDown"}
+            onPress={() => setShowSource(!showSource)} />
+          {showSource && <>
+            <Ink muted>{item.ref}</Ink>
+            <Ink>{item.title}</Ink>
+            {!wide && facts}
+          </>}
+        </View>}
+        {!!history.length && <View>
           <Ink style={{ fontWeight: "600", marginBottom: 8 }}>History</Ink>
-          {[...item.history].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).map((event, index) =>
+          {history.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).map((event, index) =>
             <View key={event.at + index} style={{ gap: 4, paddingVertical: 10, borderTopWidth: 1, borderColor: c.border }}>
               <View style={{ ...row, gap: 8 }}>
                 <Ink style={{ flex: 1, fontWeight: "500" }}>{event.actor}</Ink>
@@ -148,20 +162,24 @@ export function Details({ item, project, actions, width, advance, back, patchSta
   </View>;
 }
 
-function Review({ review }: { review: NonNullable<Item["review"]> }) {
+function Review({ review, summary, advice }: {
+  review: NonNullable<Item["review"]>; summary: string; advice?: string | null;
+}) {
   const [expanded, expand] = useState(false);
   const { c, meta } = useUI();
   const { author, head, change, risks } = review;
   return <View style={{ gap: 8 }}>
-    <Ink muted style={{ fontSize: meta }}>{[author, head.slice(0, 8)].filter(Boolean).join("  ·  ")}</Ink>
-    {!!change && <Ink>{change}</Ink>}
-    {!!risks.length && <Ink style={{ fontWeight: "600", marginTop: 6 }}>Risks</Ink>}
-    {risks.slice(0, expanded ? risks.length : 3).map((risk, index) =>
+    <Ink style={{ fontWeight: "600", fontSize: Math.max(16, meta + 3) }}>{advice || summary}</Ink>
+    {(!advice || expanded) && !!change && <Ink>{change}</Ink>}
+    {expanded && advice && <Ink>{summary}</Ink>}
+    {!!risks.length && <Ink style={{ fontWeight: "600", marginTop: 6 }}>{expanded && risks.length > 1 ? "Risks" : "Risk"}</Ink>}
+    {risks.slice(0, expanded ? risks.length : 1).map((risk, index) =>
       <View key={index} style={{ flexDirection: "row", gap: 10, paddingTop: 8,
         borderTopWidth: 1, borderColor: c.border }}>
-        <Ink muted>{index + 1}</Ink><Ink style={{ flex: 1 }}>{risk}</Ink>
+        {expanded && <Ink muted>{index + 1}</Ink>}<Ink style={{ flex: 1 }}>{risk}</Ink>
       </View>)}
-    {risks.length > 3 && <Button label={expanded ? "Show fewer" : `Show ${risks.length - 3} more`}
-      onPress={() => expand(!expanded)} />}
+    {expanded && <Ink muted style={{ fontSize: meta }}>{[author, head.slice(0, 8)].filter(Boolean).join("  ·  ")}</Ink>}
+    <Button label={expanded ? "Hide review" : risks.length > 1 ? `Show all ${risks.length} risks` : "Show review"}
+      icon={expanded ? "ChevronUp" : "ChevronDown"} outlined onPress={() => expand(!expanded)} />
   </View>;
 }

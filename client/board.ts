@@ -1,8 +1,9 @@
 import type { Board, Change, Item, Status } from "../shared/dispatch";
+import { activity, location, subject } from "./brief";
 
 export const queues = {
   inbox: "Inbox", todo: "Tasks", working: "Working", watching: "Watching",
-  done: "Done", activity: "Activity",
+  done: "Handled", activity: "Activity",
 } as const;
 export type Queue = keyof typeof queues;
 export type Move = Extract<Change, { action: "move" }>["status"];
@@ -11,7 +12,7 @@ export type Entry = { item: Item; event?: Event };
 
 export const labels: Record<Status, string> = {
   decision: "Decision", inbox: "Inbox", todo: "Task",
-  watching: "Watching", working: "Working", done: "Done",
+  watching: "Watching", working: "Working", done: "Handled",
 };
 
 export function holder(item: Item): string {
@@ -42,15 +43,16 @@ export function ledger(board: Board, projectId: string | null, queue: Queue, sea
     counts[item.status]++;
     counts.activity += item.history.length;
     if (terms.length) {
-      const text = [names.get(item.projectId), item.title, item.ref, item.summary, item.question, item.owner,
+      const text = [names.get(item.projectId), item.title, subject(item.title), location(item, ""), item.ref,
+        item.summary, item.question, item.owner,
         item.url, item.status, item.review?.author, item.review?.head, item.review?.change,
-        ...item.history.flatMap(event => [event.actor, event.text])].join(" ").toLowerCase();
+        ...item.history.flatMap(event => [event.actor, event.text, activity(event)])].join(" ").toLowerCase();
       if (!terms.every(term => text.includes(term))) continue;
     } else if (queue === "activity") {
       for (const event of item.history) live.push({ item, event });
       continue;
     } else if (queue === "inbox") {
-      if (!["decision", "inbox", "done"].includes(item.status)) continue;
+      if (item.status !== "decision" && item.status !== "inbox") continue;
     } else if (item.status !== queue) continue;
     (item.status === "done" ? done : live).push({ item });
   }
