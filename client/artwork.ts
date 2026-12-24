@@ -7,6 +7,17 @@ export const dispatchIcon = { svg: `<svg xmlns="http://www.w3.org/2000/svg" view
   <circle cx="31" cy="11" r=".9" fill="#35241c"/>
   </svg>` };
 
+export const attentionIcon = { svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect x="1" y="3" width="28" height="28" rx="8" fill="#6646AE"/>
+  <g fill="none" stroke="#FFF6E8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M9 13v7m8-9h1q4 0 4 4v5m-3-12-3 3 3 3"/>
+    <circle cx="9" cy="10.5" r="2.5"/>
+    <circle cx="9" cy="22.5" r="2.5"/>
+    <circle cx="22" cy="22.5" r="2.5"/>
+  </g>
+  <circle cx="26" cy="6" r="5" fill="#FF602F" stroke="#FFF6E8" stroke-width="2"/>
+</svg>` };
+
 export const patchIcon = { svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 48">
   <g stroke="#302821" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round">
   <path fill="#fff4dd" d="M8 22Q7 7 23 7Q41 4 42 23Q48 37 28 40Q8 42 7 31Q5 27 8 22Z"/>

@@ -18,6 +18,15 @@ test("Paseo icons match exact local project roots and prefer a real icon", () =>
   assert.deepEqual(projects.filter(matchingProjects({ ...project, agentIcon: custom }, "host").where), [icon]);
 });
 
+test("PR attention replaces a placeholder but not a real project icon", () => {
+  const { attentionIcon } = load("../client/artwork.ts");
+  assert.equal(load("@getpaseo/plugin").findSvgIconProblem(attentionIcon.svg), null);
+  const placeholder = { hostId: "local", rootPath: "/patch", iconRevision: null };
+  const match = matchingProjects({ id: "patch", roots: ["/patch"] }, "local");
+  assert.equal(match.where(placeholder), false);
+  assert.equal(match.where({ ...placeholder, iconRevision: "1" }), true);
+});
+
 test("status and priority icons stay distinct from custom artwork", () => {
   assert.deepEqual(Object.keys(priorities), priority.options);
   for (const key of category.options) assert.ok(symbols[key].name);

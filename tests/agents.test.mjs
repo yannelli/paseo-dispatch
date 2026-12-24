@@ -120,6 +120,28 @@ test("agent icons are scoped fallbacks and cannot replace an owner's project ico
   assert.equal(store.projects[0].agentIcon, undefined);
 });
 
+test("resized images are revision-checked project overrides only", async t => {
+  const { home, store, call } = await setup(t);
+  const png = "iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimHc4AAAA7UlEQVR42u3RQRHAIADAMEAfNpCJtiEjjzUKete5z/1GmKUD/q4BWAOwBmANwBqANQBrANYArAFYA7AGYA3AGoA1AGsA1gCsAVgDsAZgDcAagDUAawDWAKwBWAOwBmANwBqANQBrANYArAFYA7AGYA3AGoA1AGsA1gCsAVgDsAZgDcAagDUAawDWAKwBWAOwBmANwBqANQBrANYArAFYA7AGYA3AGoA1AGsA1gCsAVgDsAZgDcAagDUAawDWAKwBWAOwBmANwBqANQBrANYArAFYA7AGYA3AGoA1AGsA1gCsAVgDsAZgDcAagDUAe/2jAy0TUZ46AAAAAElFTkSuQmCC";
+  const input = { action: "projectIcon", projectId: "patch", revision: 0 };
+  const save = (icon, revision = 0) => store.transaction(b => apply(b, change.parse({ ...input, revision, icon })));
+  for (const bad of ["https://example.com/image", "<svg/>", "data:image/png;base64," + png, png + "AAAA".repeat(17000)]) {
+    assert.equal(change.safeParse({ ...input, icon: { png: bad } }).success, false);
+  }
+  for (const bad of [png.slice(0, -16), png.slice(0, 60) + "AAAA" + png.slice(64), png + "AAAA"]) {
+    await assert.rejects(save({ png: bad }), /Invalid project icon/);
+  }
+  await assert.rejects(call({ action: "project_icon", icon: { png } }));
+  assert.equal(change.safeParse({ action: "create", projectId: "patch", title: "Task", icon: { png } }).success, false);
+  await save({ png });
+  await assert.rejects(save(null), /changed/);
+  const reloaded = new Store(home, join(home, ".paseo"));
+  assert.deepEqual(reloaded.projects[0].icon, { png });
+  assert.equal(reloaded.projects[1].icon, undefined);
+  await save(null, 1);
+  assert.equal(store.projects[0].icon, undefined);
+});
+
 test("task icons follow assignment and never control the decision lock", async t => {
   const { store, call, agent, root, open } = await setup(t);
   const input = { action: "add", title: "Check release dates", note: "Compare both dates.",

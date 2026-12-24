@@ -1,5 +1,6 @@
 import type { PluginHandlerContext } from "@getpaseo/plugin/server";
 import type { Board, Candidate, Change, Item, Project } from "../shared/dispatch";
+import { checkPng } from "./project-icon";
 import { resolveLaunch } from "./harnesses";
 import { taskStyle } from "../shared/visuals";
 import { addProject, scopeFor } from "./projects";
@@ -111,6 +112,7 @@ export async function apply(board: Board, change: Change, api: Api, store: Store
   if (change.action === "projectIcon") {
     const project = projectFor(board.projects, change.projectId);
     if ((project.iconRevision ?? 0) !== change.revision) throw new Error("Project icon changed. Refresh and retry.");
+    if (change.icon && "png" in change.icon) checkPng(change.icon.png);
     if (change.icon) project.icon = change.icon;
     else {
       delete project.icon;

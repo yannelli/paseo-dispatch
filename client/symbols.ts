@@ -110,7 +110,7 @@ export function matchingProjects(project: Project, hostId: string) {
   return {
     hosts: [hostId],
     where: (p: PluginProjectSnapshot) => p.hostId === hostId && project.roots.includes(p.rootPath) &&
-      (!project.agentIcon || !!p.iconRevision),
+      ((!project.agentIcon && project.id !== "patch") || !!p.iconRevision),
     orderBy: (a: PluginProjectSnapshot, b: PluginProjectSnapshot) =>
       Number(!!b.iconRevision) - Number(!!a.iconRevision) ||
       project.roots.indexOf(a.rootPath) - project.roots.indexOf(b.rootPath),

@@ -1,7 +1,7 @@
 import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
 import { launch } from "./launch";
-import { mark, taskStyle } from "./visuals";
+import { mark, projectIcon, taskStyle } from "./visuals";
 
 const id = z.string().min(1).max(250);
 const singleLine = z.string().trim().min(1).regex(/^[^\r\n]+$/, "Use one line.");
@@ -11,7 +11,7 @@ export const reason = z.enum(["risk", "ambiguous"]);
 export const status = z.enum(["inbox", "todo", "working", "decision", "watching", "done"]);
 export const project = z.object({
   id, name: z.string(), roots: z.array(z.string()),
-  icon: mark.optional(), agentIcon: mark.optional(), iconRevision: z.number().int().nonnegative().optional(),
+  icon: projectIcon.optional(), agentIcon: mark.optional(), iconRevision: z.number().int().nonnegative().optional(),
 });
 export const item = z.object({
   id, projectId: id, revision: z.number().int().positive(),
@@ -34,7 +34,7 @@ export const board = z.object({
 const target = z.object({ id, revision: z.number().int().positive() });
 export const change = z.discriminatedUnion("action", [
   z.object({ action: z.literal("create"), projectId: id, title, summary: note.optional(), ...taskStyle.shape }),
-  z.object({ action: z.literal("projectIcon"), projectId: id, revision: z.number().int().nonnegative(), icon: mark.nullable() }),
+  z.object({ action: z.literal("projectIcon"), projectId: id, revision: z.number().int().nonnegative(), icon: projectIcon.nullable() }),
   z.object({ action: z.literal("project"), name: singleLine.max(40), root: z.string().trim().min(1).max(500) }),
   target.extend({ action: z.literal("move"), status: z.enum(["todo", "watching", "done", "inbox"]), note: note.optional() }),
   target.extend({ action: z.literal("note"), note }),

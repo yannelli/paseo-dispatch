@@ -1,9 +1,10 @@
 import { useProjects } from "@getpaseo/plugin/client";
 import { Icon, ProjectIcon } from "@getpaseo/plugin/client/ui";
-import { View } from "react-native";
+import { Image, View } from "react-native";
 import type { Item, Project } from "../shared/dispatch";
 import { svgIcon, type Mark } from "../shared/visuals";
 import { backing, kinds, matchingProjects, priorities, stateSymbol, symbols, tint, type SymbolSpec } from "./symbols";
+import { attentionIcon } from "./artwork";
 import { Ink, row, useUI } from "./ui";
 
 export function SymbolIcon({ spec, size = 16 }: { spec: SymbolSpec; size?: number }) {
@@ -32,8 +33,12 @@ export function TaskLabels({ item }: { item: Item }) {
   </View>;
 }
 
-export function MarkIcon({ mark, size = 17 }: { mark: Mark; size?: number }) {
+export function MarkIcon({ mark, size = 17 }: { mark: NonNullable<Project["icon"]>; size?: number }) {
   const { c } = useUI();
+  if ("png" in mark) {
+    return <Image source={{ uri: "data:image/png;base64," + mark.png }}
+      resizeMode="contain" style={{ width: size, height: size }} />;
+  }
   if ("preset" in mark) {
     return <SymbolIcon spec={symbols[mark.preset]} size={size} />;
   }
@@ -49,9 +54,8 @@ function AutomaticIcon({ project, size }: { project: Project; size: number }) {
   const [match] = useProjects(matchingProjects(project, host.id));
   if (match) return <ProjectIcon project={match} displayName={project.name} size={size} />;
   if (project.agentIcon) return <MarkIcon mark={project.agentIcon} size={size} />;
-  if (project.id === "patch" || project.id === "pi-rust") {
-    return <Icon name={project.id === "patch" ? "GitPullRequest" : "CodeXml"} size={size} color={tone.muted} />;
-  }
+  if (project.id === "patch") return <Icon icon={attentionIcon} size={size} color={tone.muted} />;
+  if (project.id === "pi-rust") return <Icon name="CodeXml" size={size} color={tone.muted} />;
   return <View style={{ height: size, width: size, borderRadius: 4, backgroundColor: c.surface2,
     alignItems: "center", justifyContent: "center" }}>
     <Ink style={{ fontSize: size * 0.75, fontWeight: "600" }}>{Array.from(project.name)[0]?.toUpperCase()}</Ink>

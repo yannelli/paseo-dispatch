@@ -14,7 +14,7 @@ Add other projects with an existing absolute folder inside your workspace. Folde
 
 ## Icons
 
-Select Project settings beside the project filters, then Project icons. Automatic uses Paseo’s icon for a matching project folder on this host, including favicons and logos found in the checkout. Dispatch does not fetch websites or GitHub images. Choose a preset or enter a custom SVG path and hex color. Saving Automatic clears any override and agent fallback.
+Select Project settings beside the project filters, then Project icons. Automatic uses Paseo’s icon for a matching project folder on this host, including favicons and logos found in the checkout. Dispatch does not fetch websites or GitHub images. Upload an SVG, PNG, JPEG, WebP, GIF or AVIF up to 8 MB. Dispatch fits the image inside a transparent 96 × 96 square without cropping and saves only the PNG preview. You can also choose a preset or enter a custom SVG path and hex color. Saving Automatic clears any override and agent fallback.
 
 Add task → Category and priority sets optional labels. High priority sorts first within each group. Risk decisions still come first. Search accepts categories, priorities and types.
 

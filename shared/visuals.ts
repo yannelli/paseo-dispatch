@@ -38,6 +38,13 @@ export const mark = z.union([
 ]);
 export type Mark = z.infer<typeof mark>;
 
+// Uploads belong to project owners, not task artwork or agent tools.
+export const iconSize = 96;
+export const uploadedIcon = z.strictObject({
+  png: z.string().max(64 * 1024).startsWith("iVBORw0KGgoAAAANSUhEUgAAAGAAAABg").base64(),
+});
+export const projectIcon = z.union([mark, uploadedIcon]);
+
 export function svgIcon(d: string): { svg: string } {
   const safe = path.parse(d);
   const svg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${safe}"/></svg>`;
