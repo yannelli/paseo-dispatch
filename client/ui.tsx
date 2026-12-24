@@ -18,22 +18,22 @@ export function useUI() {
 export const row = { flexDirection: "row", alignItems: "center" } as const;
 export const fill = { flex: 1, minWidth: 0, minHeight: 0 } as const;
 
-export function Ink({ children, muted, lines, style }: {
-  children: ReactNode; muted?: boolean; lines?: number; style?: TextStyle;
+export function Ink({ children, muted, lines, style, heading }: {
+  children: ReactNode; muted?: boolean; lines?: number; style?: TextStyle; heading?: 1 | 2;
 }) {
   const { c, sm } = useUI();
-  return <Text numberOfLines={lines} style={[{
+  return <Text accessibilityRole={heading ? "header" : undefined} aria-level={heading} numberOfLines={lines} style={[{
     fontSize: sm, color: muted ? c.foregroundMuted : c.foreground, fontVariant: ["tabular-nums"],
   }, style]}>{children}</Text>;
 }
 
 type ButtonProps = {
-  label: string; icon?: string; iconOnly?: boolean; onPress: () => void;
+  label: string; icon?: string; leading?: ReactNode; iconOnly?: boolean; onPress: () => void;
   primary?: boolean; selected?: boolean; disabled?: boolean; outlined?: boolean;
   expand?: boolean; small?: boolean; tab?: boolean;
 };
 
-export function Button({ label, onPress, icon, iconOnly, primary, disabled, outlined,
+export function Button({ label, onPress, icon, leading, iconOnly, primary, disabled, outlined,
   selected, expand, small, tab }: ButtonProps) {
   const { c, hit, sm, meta } = useUI();
   const [focus, setFocus] = useState(false);
@@ -53,6 +53,7 @@ export function Button({ label, onPress, icon, iconOnly, primary, disabled, outl
         opacity: disabled ? 0.5 : pressed ? 0.75 : 1,
         backgroundColor: primary ? c.accent : selected && !tab ? c.surface2 : hovered ? c.surface1 : "transparent",
       })}>
+      {leading}
       {icon && <Icon name={icon} size={iconOnly ? 17 : 15} color={color} />}
       {!iconOnly && <Ink lines={1} style={{ color, fontSize: small ? meta : sm, fontWeight: selected ? "600" : "500", flexShrink: 1 }}>{label}</Ink>}
     </Pressable>

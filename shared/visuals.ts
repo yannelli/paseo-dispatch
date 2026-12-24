@@ -3,7 +3,9 @@ import { z } from "zod";
 
 export const category = z.enum(["bug", "feature", "maintenance", "security", "design", "docs", "tests", "infrastructure", "research"]);
 export const priority = z.enum(["high", "normal", "low"]);
-export const preset = z.enum(["code", "review", "server", "app", "web", "data", "bot", "package", ...category.options]);
+const preset = z.enum(["code", "review", "server", "app", "web", "data", "bot", "package", ...category.options]);
+
+export type Preset = z.infer<typeof preset>;
 
 // Only the coordinates are supplied by the author. Never render arbitrary XML.
 const arity = { M: 2, L: 2, H: 1, V: 1, Q: 4, C: 6, Z: 0 } as const;

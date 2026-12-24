@@ -6,6 +6,7 @@ import { ledger, type Queue } from "./board";
 import { Details } from "./details";
 import { AddProject, Capture } from "./forms";
 import { List } from "./list";
+import { ProjectIcons } from "./project-icons";
 import { useDispatch } from "./queries";
 import { Button, Host, Ink, Warning, fill, useUI } from "./ui";
 import { shortcuts } from "./web";
@@ -35,7 +36,7 @@ function Workspace({ data, state }: { data: Board; state: ReturnType<typeof useD
   const [project, setProject] = useState<string | null>(null);
   const [search, setSearch] = useState<string | null>(null);
   const [id, select] = useState<string | null>(params.item ?? null);
-  const [form, setForm] = useState<"capture" | "project" | "assign" | null>(null);
+  const [form, setForm] = useState<"capture" | "project" | "assign" | "icons" | null>(null);
   const split = !layout.compact && width >= 880;
   const left = split ? Math.max(360, Math.min(440, Math.round(width * 0.36))) : width;
   const view = useMemo(() => ledger(data, project, queue, search ?? ""), [data, project, queue, search]);
@@ -77,11 +78,12 @@ function Workspace({ data, state }: { data: Board; state: ReturnType<typeof useD
         search={search} setSearch={text => { setSearch(text); select(null); }}
         filter={value => { setProject(value); select(null); }} go={go} open={open}
         capture={capture} addProject={() => { state.clearError(); setForm("project"); }}
+        editIcons={() => { state.clearError(); setForm("icons"); }}
         refresh={() => void state.board.refetch()} refreshing={state.board.isFetching}
         disabled={state.disabled} pending={state.pending} />
     </View>
-    {active ? <Details key={active.id} item={active} project={view.names.get(active.projectId) ?? active.projectId}
-      actions={form === "project" || form === "capture" ? { ...state, error: null } : state}
+    {active ? <Details key={active.id} item={active} project={data.projects.find(p => p.id === active.projectId)}
+      actions={form && form !== "assign" ? { ...state, error: null } : state}
       patchStale={data.patch.stale} pin={() => select(active.id)} advance={advance} width={split ? width - left : width}
       back={drilling ? () => { close(); select(null); } : undefined}
       assigning={form === "assign"} setAssigning={show => setForm(show ? "assign" : null)} />
@@ -89,6 +91,7 @@ function Workspace({ data, state }: { data: Board; state: ReturnType<typeof useD
         <Ink muted>{search?.trim() ? "No matching work." : "Select a queue or add a task."}</Ink>
         <Button label="Add task" icon="Plus" outlined onPress={capture} disabled={state.disabled} />
       </View>}
+    {form === "icons" && <ProjectIcons projects={data.projects} projectId={project} actions={state} close={close} />}
     {form === "capture" && <Capture board={data} projectId={project} actions={state} close={close}
       onCreated={chosen => { setProject(chosen); go("todo"); }} />}
     {form === "project" && <AddProject actions={state} close={close} onCreated={(result, root) => {

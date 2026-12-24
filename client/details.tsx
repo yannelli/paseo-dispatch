@@ -1,15 +1,16 @@
 import { ScrollView } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
 import { View } from "react-native";
-import type { Item } from "../shared/dispatch";
-import { age, canAssign, github, labels, move, type Move } from "./board";
+import type { Item, Project } from "../shared/dispatch";
+import { ProjectMark, TaskLabels } from "./marks";
+import { age, canAssign, github, move, type Move } from "./board";
 import { location, recommendation, subject } from "./brief";
 import { Assignment, type Actions } from "./forms";
 import { Button, Field, Ink, Warning, fill, row, useUI } from "./ui";
 import { openExternal } from "./web";
 
 type Props = {
-  item: Item; project: string; actions: Actions; width: number; advance: () => void;
+  item: Item; project?: Project; actions: Actions; width: number; advance: () => void;
   patchStale: boolean; pin: () => void;
   back?: () => void; assigning: boolean; setAssigning: (open: boolean) => void;
 };
@@ -59,7 +60,6 @@ export function Details({ item, project, actions, width, advance, back, patchSta
   }
   const facts = <View style={{ gap: 12, width: wide ? 224 : undefined }}>
     {[
-      ["Status", labels[item.status]],
       ["Owner", item.owner || (item.status === "todo" ? "You" : "—")],
       ["Created", new Date(item.createdAt).toLocaleDateString()],
       ["Updated", new Date(item.updatedAt).toLocaleString()],
@@ -79,14 +79,13 @@ export function Details({ item, project, actions, width, advance, back, patchSta
       <View style={{ width: "100%", maxWidth: 680, flexShrink: 1, gap: 18 }}>
         <View style={{ gap: 6 }}>
           <View style={{ ...row, gap: 8 }}>
-            <Ink muted style={{ flex: 1, fontSize: meta }}>{location(item, project)}  ·  {age(item.updatedAt)}</Ink>
+            {project && <ProjectMark project={project} />}
+            <Ink muted style={{ flex: 1, fontSize: meta }}>{location(item, project?.name ?? item.projectId)}  ·  {age(item.updatedAt)}</Ink>
             {github(url) && <Button label="GitHub" small icon="ExternalLink" onPress={open} />}
           </View>
           {linkFailed && <Warning message="Couldn’t open GitHub." retry={open} />}
           <Ink style={{ fontSize: Math.max(lg, content + 4), fontWeight: "600" }}>{title}</Ink>
-          {item.status === "decision" && <Ink style={{ color: c.statusWarning, fontWeight: "600" }}>
-            {item.reason === "risk" ? "Risk needs review" : "Needs clarification"}
-          </Ink>}
+          <TaskLabels item={item} />
           {item.question && <Ink style={{ fontSize: content, lineHeight: Math.round(content * 1.5) }}>{item.question}</Ink>}
         </View>
         {!settled && <View style={{ gap: 6 }}>

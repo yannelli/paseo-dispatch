@@ -1,0 +1,63 @@
+import { useProjects } from "@getpaseo/plugin/client";
+import { Icon, ProjectIcon } from "@getpaseo/plugin/client/ui";
+import { View } from "react-native";
+import type { Item, Project } from "../shared/dispatch";
+import { svgIcon, type Mark } from "../shared/visuals";
+import { backing, kinds, matchingProjects, priorities, stateSymbol, symbols, tint, type SymbolSpec } from "./symbols";
+import { Ink, row, useUI } from "./ui";
+
+export function SymbolIcon({ spec, size = 16 }: { spec: SymbolSpec; size?: number }) {
+  const { c } = useUI();
+  return <Icon name={spec.name} color={tint(spec.tone, c)} size={size} />;
+}
+
+export function SymbolLabel({ spec, mark }: { spec: SymbolSpec; mark?: Mark }) {
+  const { meta } = useUI();
+  return <View style={{ ...row, gap: 4 }}>
+    {mark ? <MarkIcon mark={mark} /> : <SymbolIcon spec={spec} />}
+    <Ink style={{ fontSize: meta, fontWeight: "500" }}>{spec.label}</Ink>
+  </View>;
+}
+
+export function TaskLabels({ item }: { item: Item }) {
+  const status = stateSymbol(item);
+  const type = kinds[item.kind];
+  return <View style={{ ...row, flexWrap: "wrap", gap: 14 }}>
+    <SymbolLabel spec={status} />
+    {!item.ref && type !== status && <SymbolLabel spec={type} />}
+    {item.category && <SymbolLabel spec={symbols[item.category]} mark={item.icon} />}
+    {!item.category && item.icon && ("preset" in item.icon
+      ? <SymbolLabel spec={symbols[item.icon.preset]} /> : <MarkIcon mark={item.icon} />)}
+    {item.priority && <SymbolLabel spec={priorities[item.priority]} />}
+  </View>;
+}
+
+export function MarkIcon({ mark, size = 17 }: { mark: Mark; size?: number }) {
+  const { c } = useUI();
+  if ("preset" in mark) {
+    return <SymbolIcon spec={symbols[mark.preset]} size={size} />;
+  }
+  const bg = backing(mark.color, c.surface0);
+  return <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center",
+    backgroundColor: bg, borderRadius: 4 }}>
+    <Icon icon={svgIcon(mark.path)} color={mark.color} size={bg ? size - 2 : size} />
+  </View>;
+}
+
+function AutomaticIcon({ project, size }: { project: Project; size: number }) {
+  const { host, c } = useUI();
+  const [match] = useProjects(matchingProjects(project, host.id));
+  if (match) return <ProjectIcon project={match} displayName={project.name} size={size} />;
+  if (project.agentIcon) return <MarkIcon mark={project.agentIcon} size={size} />;
+  if (project.id === "patch" || project.id === "pi-rust") {
+    return <MarkIcon mark={{ preset: project.id === "patch" ? "review" : "code" }} size={size} />;
+  }
+  return <View style={{ height: size, width: size, borderRadius: 4, backgroundColor: c.surface2,
+    alignItems: "center", justifyContent: "center" }}>
+    <Ink style={{ fontSize: size * 0.75, fontWeight: "600" }}>{Array.from(project.name)[0]?.toUpperCase()}</Ink>
+  </View>;
+}
+
+export function ProjectMark({ project, size = 17 }: { project: Project; size?: number }) {
+  return project.icon ? <MarkIcon mark={project.icon} size={size} /> : <AutomaticIcon project={project} size={size} />;
+}

@@ -10,6 +10,14 @@ The pi-rust project covers ~/automations/pi-rust-lead, ~/workspace/pi-rust and ~
 
 Add other projects with an existing absolute folder inside your workspace. Folders cannot overlap. Tool-capable agents get dispatch_list and dispatch_update when opened inside a configured project. They can claim, report and finish work or ask for a decision. A newly added folder takes effect on the next agent session open. Agent scope limits these tools, not an agent’s existing file permissions.
 
+## Icons
+
+Open the palette beside the project filters. Automatic uses Paseo’s icon for a matching project folder on this host, including favicons and logos found in the checkout. Dispatch does not fetch websites or GitHub images. Choose a preset or enter a custom SVG path and hex color. Saving Automatic clears any override and agent fallback.
+
+Add task → Category and priority sets optional labels. High priority sorts first within each group. Risk decisions still come first. Search accepts categories, priorities and types.
+
+Agents use dispatch_update with category and priority. On add, kind can be todo or message. The workflow supplies status icons. Use icon: `{"preset":"bug"}` or `{"path":"M3 12 L12 3 L21 12 L12 21 Z","color":"#3979CD"}` for custom artwork. Paths use absolute M L H V Q C Z commands on a 24×24 grid. The project_icon action sets a missing fallback only in the agent’s project. A saved user choice takes precedence.
+
 ## Handoffs
 
 Assignment queues a message for a connected project agent or starts a new Codex agent using GPT-6.3 Astra at XHigh in auto mode. New work requires a configured provider. The agent receives an item ID and reads its project’s task data. Reassigning a row does not stop an already running agent. Saving a note keeps a question open. Use Reply & assign to send your answer.

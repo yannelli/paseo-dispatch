@@ -63,6 +63,23 @@ test("search spans queues including handled work while respecting the project", 
   assert.deepEqual(ids(ledger(board, null, "inbox", "fixed").done), ["closed"]);
 });
 
+test("priorities sort within a queue without outranking risk or changing activity dates", () => {
+  const source = { ...board, items: [
+    item("review", "inbox", 4, { priority: "high" }),
+    item("question", "decision", 5, { reason: "ambiguous", priority: "high" }),
+    item("risk", "decision", 1, { reason: "risk", priority: "low" }),
+    item("later", "todo", 7, { priority: "low", history: [{ at: "2026-12-09", actor: "A", text: "Added" }] }),
+    item("usual", "todo", 4),
+    item("next", "todo", 2, { priority: "high", category: "docs", kind: "message",
+      history: [{ at: "2026-12-01", actor: "A", text: "Added" }] }),
+  ] };
+  const view = (queue, search = "") => ids(ledger(source, null, queue, search).live);
+  assert.deepEqual(view("inbox"), ["risk", "question", "review"]);
+  assert.deepEqual(view("todo"), ["next", "usual", "later"]);
+  assert.deepEqual(view("activity"), ["later", "next"]);
+  assert.deepEqual(view("inbox", "docs high message"), ["next"]);
+});
+
 test("assignment and local moves preserve the reviewed revision and optional answer", () => {
   const target = board.items[1];
   assert.deepEqual(assign(target, "new", "  Keep both "), {

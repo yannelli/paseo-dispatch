@@ -1,7 +1,9 @@
 import { Icon } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
-import { age, holder, labels, type Entry } from "./board";
+import { age, type Entry } from "./board";
+import { MarkIcon, SymbolIcon, SymbolLabel } from "./marks";
+import { priorities, rowSymbol, stateSymbol, symbols, tint } from "./symbols";
 import { activity, location, recommendation, subject } from "./brief";
 import { fill, Ink, row, useUI } from "./ui";
 
@@ -26,15 +28,15 @@ export function QueueRow({ entry: { item, event }, project, selected, pending, o
   const outcome = event ? activity(event) : null;
   const advice = review && item.review ? recommendation(item.summary) : null;
   const question = decision ? item.question || item.summary : null;
-  const status = outcome ?? (decision || item.status === "working" ? holder(item) : labels[item.status]);
-  const tint = decision ? c.statusWarning : outcome === "Merged" ? c.statusSuccess : c.foregroundMuted;
-  const icon = outcome === "Merged" ? "GitMerge" : outcome === "Closed" ? "CircleX"
-    : decision ? item.reason === "risk" ? "AlertTriangle" : "CircleHelp"
-    : item.kind === "pr" ? "GitPullRequest" : item.kind === "issue" ? "CircleDot"
-    : item.kind === "discussion" ? "MessagesSquare" : item.status === "working" ? "Bot" : "ListTodo";
+  const state = stateSymbol(item);
+  const status = outcome ?? (item.status === "working" && item.owner || state.label);
+  const spec = rowSymbol(item, outcome);
+  const mark = item.icon ?? (item.category && { preset: item.category });
+  const priority = !event && item.priority && item.priority !== "normal" ? priorities[item.priority] : null;
+  const statusColor = status === "Merged" || status === "Closed" ? tint(spec.tone, c) : c.foregroundMuted;
 
   return <Pressable accessibilityRole="button" accessibilityState={{ selected, disabled: pending }}
-    accessibilityLabel={[status, source, title, question, advice, elapsed].filter(Boolean).join(", ")}
+    accessibilityLabel={[status, source, item.category, priority?.label, title, question, advice, elapsed].filter(Boolean).join(", ")}
     disabled={pending} onPress={open} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}
     onHoverIn={() => setHover(true)} onHoverOut={() => setHover(false)}
     style={({ pressed }) => ({
@@ -47,10 +49,11 @@ export function QueueRow({ entry: { item, event }, project, selected, pending, o
     })}>
     {urgent ? <>
       <View style={{ ...row, gap: 7 }}>
-        <Icon name={icon} size={16} color={decision ? tint : c.foreground} />
+        <SymbolIcon spec={spec} />
         <Ink style={{ ...fill, fontSize: meta, fontWeight: "500" }}>
           {decision ? `${status} · ${source}` : source}
         </Ink>
+        {priority && <SymbolLabel spec={priority} />}
         <Ink muted style={{ fontSize: meta }}>{elapsed}</Ink>
       </View>
       <View style={{ ...row, gap: 8 }}>
@@ -60,12 +63,18 @@ export function QueueRow({ entry: { item, event }, project, selected, pending, o
       {!!question && question !== item.title && <Ink lines={3} style={{ fontSize: sm }}>{question}</Ink>}
       {!!advice && <Ink style={{ color: c.foreground, fontSize: sm }}>{advice}</Ink>}
     </> : <View style={{ ...row, gap: 11, alignItems: "flex-start" }}>
-      <View style={{ paddingTop: 2 }}><Icon name={icon} size={16} color={tint} /></View>
+      <View style={{ paddingTop: 2 }}>
+        {mark && !event && item.status === "todo" ? <MarkIcon mark={mark} /> : <SymbolIcon spec={spec} />}
+      </View>
       <View style={{ ...fill, gap: 5 }}>
         <Ink style={{ fontSize: Math.max(phone ? base : sm, 15), fontWeight: "600" }}>{title}</Ink>
         <View style={{ ...row, flexWrap: "wrap", columnGap: 9, rowGap: 4, justifyContent: "space-between" }}>
-          <Ink muted style={{ fontSize: meta, flexShrink: 1 }}>{source}</Ink>
-          {!!status && <Ink lines={1} style={{ color: tint, fontWeight: "500", fontSize: meta, flexShrink: 1 }}>{status}</Ink>}
+          <Ink muted style={{ fontSize: meta, flexShrink: 1 }}>
+            {item.category && !event ? `${source} · ${symbols[item.category].label}` : source}
+          </Ink>
+          {priority && <SymbolLabel spec={priority} />}
+          {(event || item.status !== "todo") && <Ink lines={1} style={{ color: statusColor, fontWeight: "500",
+            fontSize: meta, flexShrink: 1 }}>{status}</Ink>}
         </View>
       </View>
       <Ink muted style={{ fontSize: meta }}>{elapsed}</Ink>

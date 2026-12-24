@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { Pressable, View, type FlatList as NativeList } from "react-native";
 import type { Board, Item } from "../shared/dispatch";
 import { queues, type Entry, type Ledger, type Queue } from "./board";
+import { ProjectMark, SymbolIcon } from "./marks";
+import { statuses } from "./symbols";
 import { period } from "./brief";
 import { PatchAlert, PatchStatus } from "./patch-status";
 import { QueueRow } from "./queue-row";
@@ -12,7 +14,7 @@ type Props = {
   entries: Entry[]; board: Board; view: Ledger; queue: Queue; project: string | null; selected?: string;
   search: string | null; setSearch: (value: string | null) => void;
   filter: (id: string | null) => void; go: (queue: Queue) => void;
-  open: (item: Item) => void; capture: () => void; addProject: () => void;
+  open: (item: Item) => void; capture: () => void; addProject: () => void; editIcons: () => void;
   refresh: () => void; refreshing: boolean; disabled: boolean; pending: boolean;
 };
 
@@ -22,7 +24,6 @@ const empty: Record<Queue, string> = {
 };
 const main = ["inbox", "todo", "activity"] as const;
 const extra = ["working", "watching", "done"] as const;
-const icons = { working: "Bot", watching: "Clock", done: "CheckCheck" };
 
 function QueueLinks({ counts, go }: { counts: Ledger["counts"]; go: Props["go"] }) {
   const { c, base } = useUI();
@@ -33,7 +34,7 @@ function QueueLinks({ counts, go }: { counts: Ledger["counts"]; go: Props["go"] 
           ...row, gap: 10, minHeight: 52, borderBottomWidth: 1, borderColor: c.border,
           backgroundColor: pressed ? c.surface2 : "transparent",
         })}>
-        <Icon name={icons[key]} size={17} color={c.foregroundMuted} />
+        <SymbolIcon spec={statuses[key]} size={17} />
         <Ink style={{ flex: 1, fontSize: base }}>{queues[key]}</Ink>
         <Ink muted style={{ fontSize: base }}>{counts[key]}</Ink>
         <Icon name="ChevronRight" size={16} color={c.foregroundMuted} />
@@ -41,18 +42,18 @@ function QueueLinks({ counts, go }: { counts: Ledger["counts"]; go: Props["go"] 
   </View>;
 }
 
-function Section({ label, date }: { label: string; date?: boolean }) {
+function Section({ label, date, first }: { label: string; date?: boolean; first?: boolean }) {
   const { c, base } = useUI();
-  return <View accessibilityRole="header" aria-level={2} style={{
+  return <View style={{
     paddingHorizontal: 16, paddingTop: date ? 12 : 18, paddingBottom: 10,
     backgroundColor: date ? c.surface1 : c.surface0,
   }}>
-    <Ink style={{ fontSize: date ? 14 : Math.max(18, base + 2), fontWeight: "600" }}>{label}</Ink>
+    <Ink heading={first ? 1 : 2} style={{ fontSize: date && !first ? 14 : Math.max(18, base + 2), fontWeight: "600" }}>{label}</Ink>
   </View>;
 }
 
 export function List({ board, view, queue, project, selected, entries, search, setSearch, filter, go,
-  open, capture, addProject, refresh, refreshing, disabled, pending }: Props) {
+  open, capture, addProject, editIcons, refresh, refreshing, disabled, pending }: Props) {
   const { c, phone } = useUI();
   const { counts, names } = view;
   const [more, setMore] = useState(false);
@@ -72,15 +73,15 @@ export function List({ board, view, queue, project, selected, entries, search, s
     const previous = entries[index - 1];
     if (entry.event) {
       const label = period(entry.event.at);
-      return previous?.event && period(previous.event.at) === label ? null : <Section date label={label} />;
+      return previous?.event && period(previous.event.at) === label ? null : <Section date first={index === 0} label={label} />;
     }
     if (inbox) {
       if (previous?.item.status === entry.item.status) return null;
-      return <Section label={entry.item.status === "decision"
+      return <Section first={index === 0} label={entry.item.status === "decision"
         ? `${counts.decision} decision${counts.decision === 1 ? "" : "s"}`
         : `${counts.inbox - counts.decision} to review`} />;
     }
-    if (index === 0) return <Section label={searching ? "Results" : queues[queue]} />;
+    if (index === 0) return <Section first label={searching ? "Results" : queues[queue]} />;
     if (searching && entry.item.status === "done" && previous.item.status !== "done") {
       return <Section label="Handled" />;
     }
@@ -111,10 +112,11 @@ export function List({ board, view, queue, project, selected, entries, search, s
       borderBottomWidth: 1, borderColor: c.border }}>
       <ScrollView horizontal style={fill} showsHorizontalScrollIndicator={false} contentContainerStyle={{ ...row, gap: 2 }}>
         <Button label="All" selected={project === null} onPress={() => filter(null)} />
-        {board.projects.map(p => <Button key={p.id} selected={project === p.id}
+        {board.projects.map(p => <Button key={p.id} leading={<ProjectMark project={p} />} selected={project === p.id}
           label={p.name + (view.decisions.has(p.id) ? `  ${view.decisions.get(p.id)}` : "")}
           onPress={() => filter(p.id)} />)}
       </ScrollView>
+      <Button iconOnly icon="Palette" label="Project icons" disabled={disabled || !board.projects.length} onPress={editIcons} />
       <Button iconOnly icon="FolderPlus" label="Add project" disabled={disabled} onPress={addProject} />
     </View>
     <FlatList ref={list} style={fill} data={entries} keyboardShouldPersistTaps="handled"
@@ -125,7 +127,7 @@ export function List({ board, view, queue, project, selected, entries, search, s
       ListHeaderComponent={inbox ? <PatchAlert patch={patch} /> : null}
       ListEmptyComponent={issue && inbox ? null :
         <View style={{ padding: 20, alignItems: "flex-start", gap: 12 }}>
-          <Ink muted>{searching ? "No matches." : empty[queue]}</Ink>
+          <Ink heading={1} style={{ fontSize: 18, fontWeight: "600" }}>{searching ? "No matches." : empty[queue]}</Ink>
           {searching ? <Button label="Clear search" outlined onPress={() => setSearch(null)} />
             : queue === "todo" || inbox ? <Button label="Add task" outlined icon="Plus" disabled={disabled} onPress={capture} /> : null}
         </View>}

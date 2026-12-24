@@ -45,6 +45,7 @@ export function useDispatch(hostId: string) {
 
 function failure(change: Change): string {
   switch (change.action) {
+    case "projectIcon": return "Couldn’t save icon. Reopen to retry.";
     case "project": return "Couldn’t add project. Check the folder and name.";
     case "create": return "Couldn’t add task. Check Tasks before retrying.";
     case "assign": return "Assignment unconfirmed. Check the item before retrying.";

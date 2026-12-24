@@ -1,4 +1,4 @@
-import type { Board, Change, Item, Status } from "../shared/dispatch";
+import type { Board, Change, Item } from "../shared/dispatch";
 import { activity, location, subject } from "./brief";
 
 export const queues = {
@@ -10,22 +10,10 @@ export type Move = Extract<Change, { action: "move" }>["status"];
 export type Event = Item["history"][number];
 export type Entry = { item: Item; event?: Event };
 
-export const labels: Record<Status, string> = {
-  decision: "Decision", inbox: "Inbox", todo: "Task",
-  watching: "Watching", working: "Working", done: "Handled",
-};
-
-export function holder(item: Item): string {
-  if (item.status === "done") return "Handled";
-  if (item.status === "working") return item.owner || "Agent";
-  if (item.status === "watching") return "Waiting";
-  if (item.status === "decision") return item.reason === "risk" ? "Risk" : "Needs clarification";
-  return item.status === "todo" ? "You" : "Unassigned";
-}
-
 function priority(item: Item): number {
-  if (item.status === "decision") return item.reason === "risk" ? 0 : 1;
-  return item.status === "done" ? 3 : 2;
+  const group = item.status !== "decision" ? 2 : item.reason === "risk" ? 0 : 1;
+  const rank = { high: 0, normal: 1, low: 2 };
+  return group * 3 + rank[item.priority ?? "normal"];
 }
 
 export function ledger(board: Board, projectId: string | null, queue: Queue, search: string) {
@@ -44,7 +32,7 @@ export function ledger(board: Board, projectId: string | null, queue: Queue, sea
     counts.activity += item.history.length;
     if (terms.length) {
       const text = [names.get(item.projectId), item.title, subject(item.title), location(item, ""), item.ref,
-        item.summary, item.question, item.owner,
+        item.summary, item.question, item.owner, item.category, item.priority, item.kind,
         item.url, item.status, item.review?.author, item.review?.head, item.review?.change,
         ...item.history.flatMap(event => [event.actor, event.text, activity(event)])].join(" ").toLowerCase();
       if (!terms.every(term => text.includes(term))) continue;

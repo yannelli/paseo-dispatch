@@ -4,7 +4,39 @@ import { load } from "./load.mjs";
 const { mark, svgIcon, category, priority } = load("../shared/visuals.ts");
 const { change } = load("../shared/dispatch.ts");
 
+const { matchingProjects, stateSymbol, rowSymbol, symbols, priorities, statuses, kinds, backing, tint } = load("../client/symbols.ts");
+
 const custom = { path: "M3 12 L12 3 L21 12 L12 21 Z", color: "#5d63DD" };
+
+test("Paseo icons match exact local project roots and prefer a real icon", () => {
+  const project = { roots: ["/a", "/b"] };
+  const local = { hostId: "host", rootPath: "/a", iconRevision: null };
+  const icon = { ...local, rootPath: "/b", iconRevision: "3" };
+  const projects = [local, { ...local, hostId: "other" }, { ...local, rootPath: "/a/work" }, icon];
+  const query = matchingProjects(project, "host");
+  assert.deepEqual(projects.filter(query.where).sort(query.orderBy), [icon, local]);
+  assert.deepEqual(projects.filter(matchingProjects({ ...project, agentIcon: custom }, "host").where), [icon]);
+});
+
+test("status and priority icons stay distinct from custom artwork", () => {
+  assert.deepEqual(Object.keys(priorities), priority.options);
+  for (const key of category.options) assert.ok(symbols[key].name);
+  for (const set of [priorities, statuses, kinds]) {
+    const values = Object.values(set);
+    assert.equal(new Set(values.map(s => s.name)).size, values.length);
+  }
+  const row = { kind: "pr", status: "decision", reason: "risk", icon: custom };
+  assert.equal(rowSymbol(row, null).tone, "statusDanger");
+  assert.equal(rowSymbol(row, null).name, "AlertTriangle");
+  assert.equal(stateSymbol({ ...row, reason: "ambiguous" }).name, "CircleHelp");
+  assert.equal(rowSymbol(row, "Merged").name, "GitMerge");
+  assert.equal(rowSymbol(row, "Patch suggests merging").name, "GitPullRequest");
+  assert.equal(stateSymbol({ ...row, status: "done" }).name, "CheckCheck");
+  assert.notEqual(tint("blue", { surface0: "#FFFFFF" }), tint("blue", { surface0: "#181818" }));
+  assert.equal(backing("#FFFFFF", "#FFFFFF"), "#151617");
+  assert.equal(backing("#000000", "#151617"), "#FFFFFF");
+  assert.equal(backing("#FFFFFF", "#151617"), undefined);
+});
 
 test("validates preset icons and creates standalone SVG paths", () => {
   assert.deepEqual(mark.parse({ preset: "bug" }), { preset: "bug" });
