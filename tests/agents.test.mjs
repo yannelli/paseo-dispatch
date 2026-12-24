@@ -168,6 +168,43 @@ test("handoff filters project, rechecks live cwd, queues and never sends contrib
   assert.equal(sent.length, 1);
 });
 
+const launch = { provider: "pi", model: "local/test", thinkingOptionId: "high" };
+function launchApi(create, disabledTools = []) {
+  const model = { id: "local/test", label: "Test", thinkingOptions: [{ id: "high", label: "High" }] };
+  return {
+    providers: { waitForReady: async () => ({ entries: [
+      { provider: "pi", label: "Pi", enabled: true, status: "ready", models: [model], modes: [] },
+      { provider: "codex", label: "Codex", status: "ready", enabled: true, models: [model],
+        modes: [{ id: "full-access", label: "Full Access" }] },
+    ] }) },
+    config: { get: async () => ({ config: { tools: { enabled: true }, providers: { pi: { paseoTools: { disabledTools } } } } }) },
+    agents: { create },
+  };
+}
+
+test("assignments require supported settings and access to both tools", async t => {
+  const { store, open, other } = await setup(t);
+  await store.transaction(b => apply(b, { action: "create", projectId: "pi-rust", title: "Check settings" }));
+  const { id, revision } = store.read().items[0];
+  const assign = { action: "assign", id, revision, agentId: "new" };
+  assert.equal(change.safeParse(assign).success, false);
+  assert.equal(change.safeParse({ ...assign, agentId: "one", launch }).success, false);
+  assert.equal(change.safeParse({ ...assign, launch: { ...launch, env: {} } }).success, false);
+  const send = (launch, api = launchApi(assert.fail)) =>
+    store.transaction(b => apply(b, change.parse({ ...assign, launch }), api, store));
+  for (const bad of [{ provider: "missing" }, { model: "missing" }, { thinkingOptionId: "other" }, { modeId: "full-access" }]) {
+    await assert.rejects(send({ ...launch, ...bad }), /settings changed/);
+  }
+  await assert.rejects(send(launch, launchApi(assert.fail, ["dispatch_update"])), /settings changed/);
+  await assert.rejects(open(other, "agent", { provider: "other", reason: "create", labels: { "dispatch.project": "pi-rust" },
+    capabilities: { tools: false, disabledTools: [] } }), /cannot receive/);
+  await send({ ...launch, provider: "codex", modeId: "full-access" }, launchApi(async ({ config }) => {
+    assert.deepEqual(config, { provider: "codex/local/test", modeId: "full-access", thinkingOptionId: "high" });
+    return { id: "codex-agent" };
+  }));
+  assert.equal(store.read().items[0].owner, "Codex");
+});
+
 test("new Patch reviews never open a workspace in the scanner checkout", async t => {
   const { home, store, open } = await setup(t);
   await store.transaction(b => apply(b, { action: "create", projectId: "patch", title: "Review CI" }));
@@ -180,7 +217,7 @@ test("new Patch reviews never open a workspace in the scanner checkout", async t
     return { id: "reviewer" };
   };
   await store.transaction(b => apply(b, { action: "assign", id: item.id, revision: item.revision,
-    agentId: "new" }, { agents: { create } }, store));
+    agentId: "new", launch }, launchApi(create), store));
   assert.equal(store.read().items[0].agentId, "reviewer");
 });
 
@@ -188,13 +225,13 @@ test("new handoff uses the safe project checkout and preserves tasks on a failed
   const { store, other } = await setup(t);
   await store.transaction(b => apply(b, { action: "create", projectId: "pi-rust", title: "Check results" }));
   const { id, revision } = store.read().items[0];
-  const send = create => store.transaction(b => apply(b, { action: "assign", id, revision, agentId: "new" }, { agents: { create } }, store));
+  const send = create => store.transaction(b => apply(b, { action: "assign", id, revision, agentId: "new", launch }, launchApi(create), store));
   await assert.rejects(send(async () => { throw Error("Offline"); }), /Offline/);
   assert.equal(store.read().items[0].status, "todo");
   await send(async options => {
     assert.equal(options.cwd, other);
-    assert.equal(options.config.modeId, "auto");
-    assert.equal(options.config.thinkingOptionId, "xhigh");
+    assert.deepEqual(options.config, { provider: "pi/local/test", thinkingOptionId: "high" });
+    assert.equal(options.labels["dispatch.project"], "pi-rust");
     assert.ok(options.idempotencyKey);
     return { id: "new-agent" };
   });

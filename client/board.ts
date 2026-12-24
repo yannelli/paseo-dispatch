@@ -1,3 +1,4 @@
+import type { Launch } from "../shared/launch";
 import type { Board, Change, Item } from "../shared/dispatch";
 import { activity, location, subject } from "./brief";
 
@@ -66,9 +67,9 @@ export function move(item: Item, status: Move, text = ""): Change {
   return { action: "move", id: item.id, revision: item.revision, status, ...(note && { note }) };
 }
 
-export function assign(item: Item, agentId: string, text: string): Change {
+export function assign(item: Item, agentId: string, text: string, launch?: Launch): Change {
   const note = text.trim();
-  return { action: "assign", id: item.id, revision: item.revision, agentId, ...(note && { note }) };
+  return { action: "assign", id: item.id, revision: item.revision, agentId, ...(launch && { launch }), ...(note && { note }) };
 }
 
 export function github(url: string | null): url is string {

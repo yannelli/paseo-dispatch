@@ -1,5 +1,6 @@
 import type { PluginHandlerContext } from "@getpaseo/plugin/server";
 import type { Board, Candidate, Change, Item, Project } from "../shared/dispatch";
+import { resolveLaunch } from "./harnesses";
 import { taskStyle } from "../shared/visuals";
 import { addProject, scopeFor } from "./projects";
 import { create, current, record, type Store } from "./store";
@@ -19,11 +20,17 @@ function launchFolder(project: Project): string | undefined {
     scopeFor([project], root)?.id === project.id);
 }
 
+export function launchPath(store: Store, id: string): string {
+  const cwd = launchFolder(projectFor(store.projects, id));
+  if (!cwd) throw new Error("No project folder available.");
+  return cwd;
+}
+
 export async function candidates(api: Api, store: Store, id: string): Promise<Candidate[]> {
   const { projects, connected } = store;
   const project = projectFor(projects, id);
   const choices = new Map<string, Candidate>();
-  if (launchFolder(project)) choices.set("new", { id: "new", name: "New Astra agent", status: "new" });
+  if (launchFolder(project)) choices.set("new", { id: "new", name: "New agent", status: "new" });
   if (!connected.size) return [...choices.values()];
   for (const cwd of project.roots) {
     let cursor: string | undefined;
@@ -54,16 +61,17 @@ async function handoff(api: Api, store: Store, item: Item, change: Extract<Chang
     ...(item.source === "patch" ? ["This review is read-only. Check the current PR or thread and give a recommendation. Never run contributed code."] : []),
   ].join(" ");
   if (change.agentId === "new") {
-    const cwd = launchFolder(project);
-    if (!cwd) throw new Error("No project folder available.");
+    const cwd = launchPath(store, project.id);
+    const { config, owner } = await resolveLaunch(api, cwd, change.launch);
     const agent = await api.agents.create({
-      cwd, config: { provider: "codex/gpt-6.3-astra", thinkingOptionId: "xhigh", modeId: "auto" },
+      cwd, config, labels: { "dispatch.project": project.id },
       title: "Dispatch · " + item.title.slice(0, 50),
       idempotencyKey: `dispatch:${item.id}:${item.revision}`, prompt: message,
     });
     item.agentId = agent.id;
-    item.owner = "Astra";
+    item.owner = owner;
   } else {
+    if (change.launch) throw new Error("Existing agents keep their settings.");
     const chosen = (await candidates(api, store, project.id)).find(c => c.id === change.agentId);
     if (!chosen) throw new Error("Agent unavailable in this project.");
     const handle = api.agents.ref(chosen.id);

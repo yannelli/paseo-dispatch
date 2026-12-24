@@ -3,11 +3,9 @@ import { useContext, useState, type ReactNode } from "react";
 import { View } from "react-native";
 import type { Board, Item } from "../shared/dispatch";
 import { category, priority } from "../shared/visuals";
-import { subject } from "./brief";
-import { assign } from "./board";
 import { MarkIcon, SymbolIcon } from "./marks";
 import { priorities, symbols } from "./symbols";
-import { useCandidates, type Save } from "./queries";
+import type { Save } from "./queries";
 import { Button, Field, Host, Ink, Warning, row, useUI } from "./ui";
 
 export type Actions = {
@@ -24,42 +22,6 @@ export function Form({ actions, close, title, children }: Common & { title: stri
       <Host.Provider value={host}>{children}</Host.Provider>
     </Modal.Content>
   </Modal>;
-}
-
-export function Assignment({ item, note, actions, close, onSaved, setNote }: Common & {
-  item: Item; note: string; setNote: (value: string) => void; onSaved: () => void;
-}) {
-  const { host } = useUI();
-  const candidates = useCandidates(host.id, item.projectId);
-  const [chosen, choose] = useState<string | null>(null);
-  const [filter, setFilter] = useState("");
-  const available = candidates.data ?? [];
-  const visible = available.filter(agent => agent.name.toLowerCase().includes(filter.trim().toLowerCase()));
-  const selected = visible.find(agent => agent.id === chosen);
-  return <Form title="Assign to agent" actions={actions} close={close}>
-    <Ink lines={2} style={{ fontWeight: "600" }}>{subject(item.title)}</Ink>
-    {candidates.isError || candidates.isPaused
-      ? <Warning message="Couldn’t load agents." retry={() => void candidates.refetch()} />
-      : candidates.isFetching ? <Ink muted>Loading agents…</Ink>
-      : !available.length ? <Ink muted>No eligible agents for this project.</Ink>
-      : <>
-        {available.length > 6 && <Field accessibilityLabel="Find agent" placeholder="Find agent"
-          value={filter} onChangeText={setFilter} />}
-        {!visible.length && <Ink muted>No matching agents.</Ink>}
-        {visible.map(agent => <Button key={agent.id} label={agent.id === "new" ? agent.name : [agent.name, agent.status].filter(Boolean).join(" · ")}
-          icon={chosen === agent.id ? "Check" : "Bot"} selected={chosen === agent.id}
-          disabled={actions.pending} onPress={() => choose(agent.id)} />)}
-      </>}
-    <Field accessibilityLabel="Assignment note" placeholder="Add instructions" maxLength={240}
-      value={note} editable={!actions.pending} onChangeText={setNote} />
-    {actions.error && <Warning message={actions.error} />}
-    <View style={row}>
-      <Button label="Cancel" disabled={actions.pending} onPress={close} />
-      <Button primary expand label={actions.pending ? "Assigning…" : "Assign"} icon="Send"
-        disabled={!selected || actions.disabled || !candidates.isSuccess || candidates.fetchStatus !== "idle"}
-        onPress={() => { if (selected) actions.save(assign(item, selected.id, note), onSaved); }} />
-    </View>
-  </Form>;
 }
 
 export function Capture({ board, projectId, actions, close, onCreated }: Common & {

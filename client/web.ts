@@ -8,10 +8,17 @@ type Key = {
   target: { tagName?: string; isContentEditable?: boolean } | null;
 };
 declare const window: {
+  localStorage: { getItem(key: string): string | null };
   open(url: string, target: string, features: string): unknown;
   addEventListener(name: "keydown", listener: (e: Key) => void): void;
   removeEventListener(name: "keydown", listener: (e: Key) => void): void;
 };
+
+export function storedPreferences(): unknown {
+  if (Platform.OS !== "web" || typeof window === "undefined") return;
+  const raw = window.localStorage.getItem("@paseo:create-agent-preferences");
+  return raw ? JSON.parse(raw) : undefined;
+}
 
 export function shortcuts(handle: (key: string) => boolean): (() => void) | undefined {
   if (Platform.OS !== "web" || typeof window === "undefined") return;
