@@ -1,0 +1,6 @@
+{
+  "id": "paseo-dispatch",
+  "name": "Dispatch",
+  "description": "Triage reviews, delegate tasks and answer project decisions.",
+  "requirements": { "paseo": ">=0.21.6" }
+}

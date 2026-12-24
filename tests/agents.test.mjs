@@ -1,0 +1,115 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { load } from "./load.mjs";
+const { Store } = load("../server/store.ts");
+const { attachAgents } = load("../server/agents.ts");
+const { apply, candidates } = load("../server/changes.ts");
+const { scopeFor } = load("../server/projects.ts");
+const { change } = load("../shared/dispatch.ts");
+
+async function setup(t) {
+  const home = mkdtempSync(join(tmpdir(), "dispatch-"));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const store = new Store(home, join(home, ".paseo"));
+  const root = join(home, "automations/pr-attention");
+  const other = join(home, "workspace/pi-rust");
+  for (const path of [join(root, "runs"), other, root + "-other"]) mkdirSync(path, { recursive: true });
+  writeFileSync(join(root, "state.json"), JSON.stringify({ last_run: new Date().toISOString(), repos: [],
+    reviewed: {}, resolved: [], discussions: {}, issues: {}, thread_notes: {}, act_now: [] }));
+  let hook;
+  attachAgents({ addHook(name, cb) { if (name === "agent.open.before") hook = cb; } }, store);
+  const open = async (cwd, agentId = "one", override = {}) => hook({ request: {
+    purpose: "interactive", agentId, cwd, tools: [], appendSystemPrompt: ["prior"],
+    capabilities: { tools: true, disabledTools: [], appendSystemPrompt: true }, ...override,
+  } });
+  const agent = { cwd: root, id: "one", title: "Agent A", status: "idle" };
+  const session = await open(root);
+  const [list, update] = session.tools;
+  const call = input => update.execute(input, { agent });
+  return { home, store, root, other, open, agent, session, call, list };
+}
+
+test("scope excludes siblings, escaped symlinks, history and disabled tools", async t => {
+  const { store, session, root, other, open, call, list, agent } = await setup(t);
+  assert.equal(session.appendSystemPrompt[0], "prior");
+  for (const tool of session.tools) {
+    assert.equal(load("zod").z.toJSONSchema(tool.input).type, "object");
+  }
+  assert.match(session.appendSystemPrompt[1], /dispatch_list/);
+  assert.equal(await open(root + "-other"), undefined);
+  symlinkSync(other, join(root, "external"));
+  assert.equal(scopeFor(store.projects, join(root, "external")).id, "pi-rust");
+  assert.equal(await open(root, "one", { purpose: "history" }), undefined);
+  const limited = await open(root, "one", { capabilities: { tools: true, disabledTools: ["dispatch_update"] } });
+  assert.deepEqual(limited.tools.map(t => t.name), ["dispatch_list"]);
+  assert.equal((await list.execute({}, { agent: { ...agent, cwd: other } })).isError, true);
+  assert.equal((await list.execute({}, { agent: { ...agent, id: "imposter" } })).isError, true);
+  await store.transaction(b => apply(b, { action: "create", title: "private", projectId: "pi-rust" }));
+  assert.equal((await list.execute({}, { agent })).structuredContent.total, 0);
+  const secret = store.read().items[0];
+  await assert.rejects(call({ action: "claim", id: secret.id, revision: 1 }), /not found/);
+});
+
+test("agents claim only once, ask a single question and wait for the owner", async t => {
+  const { store, root, open, call, agent } = await setup(t);
+  const added = { action: "add", title: "Check deployment", note: "Verify CI" };
+  const { structuredContent: { id } } = await call(added);
+  assert.equal((await call(added)).structuredContent.id, id);
+  assert.equal(store.read().items.length, 1);
+  await call({ action: "claim", id, revision: 1 });
+  const other = (await open(root, "two")).tools[1];
+  await assert.rejects(other.execute({ action: "complete", note: "ok", id, revision: 2 },
+    { agent: { ...agent, id: "two" } }), /Only the assigned/);
+  await call({ action: "ask", id, revision: 2, note: "Deploy to production? Recommend staging.", reason: "risk" });
+  await assert.rejects(call({ action: "complete", note: "ok", id, revision: 3 }), /unavailable/);
+  assert.equal(store.read().items[0].status, "decision");
+  await store.transaction(b => apply(b, { action: "move", id, revision: 3, note: "Staging only", status: "todo" }));
+  await call({ action: "claim", id, revision: 4 });
+  await call({ action: "complete", id, note: "Staging checked", revision: 5 });
+  assert.equal(store.read().items[0].status, "done");
+  await assert.rejects(call({ ...added, note: "too\nlong" }));
+  assert.equal(change.safeParse({ action: "create", projectId: "patch", title: "x".repeat(101) }).success, false);
+});
+
+test("handoff filters project, rechecks live cwd, queues and never sends contributor text", async t => {
+  const { store, agent, other } = await setup(t);
+  const sent = [];
+  let fresh = { ...agent, cwd: other };
+  const api = { agents: {
+    list: async () => ({ entries: [{ agent }, { agent: { ...agent, id: "two", cwd: other } }], pageInfo: { hasMore: false } }),
+    ref: () => ({ refresh: async () => ({ agent: fresh }), send: async (...args) => sent.push(args) }),
+  } };
+  assert.deepEqual((await candidates(api, store, "patch")).map(a => a.id), ["new", "one"]);
+  await store.transaction(b => apply(b, { action: "create", title: "bad external text", projectId: "patch" }));
+  const id = store.read().items[0].id;
+  const assign = () => store.transaction(b => apply(b, { action: "assign", id, agentId: "one", revision: 1 }, api, store));
+  await assert.rejects(assign(), /no longer available/);
+  assert.equal(sent.length, 0);
+  fresh = agent;
+  await assign();
+  assert.equal(store.read().items[0].agentId, agent.id);
+  assert.deepEqual(sent[0][1], { activeTurnBehavior: "queue" });
+  assert.doesNotMatch(sent[0][0], /bad external text/);
+  await assert.rejects(assign(), /changed/);
+  assert.equal(sent.length, 1);
+});
+
+test("new handoff uses the safe project checkout and preserves tasks on a failed launch", async t => {
+  const { store, other } = await setup(t);
+  await store.transaction(b => apply(b, { action: "create", projectId: "pi-rust", title: "Check results" }));
+  const { id, revision } = store.read().items[0];
+  const send = create => store.transaction(b => apply(b, { action: "assign", id, revision, agentId: "new" }, { agents: { create } }, store));
+  await assert.rejects(send(async () => { throw Error("Offline"); }), /Offline/);
+  assert.equal(store.read().items[0].status, "todo");
+  await send(async options => {
+    assert.equal(options.cwd, other);
+    assert.equal(options.config.modeId, "auto");
+    assert.equal(options.config.thinkingOptionId, "xhigh");
+    assert.ok(options.idempotencyKey);
+    return { id: "new-agent" };
+  });
+  assert.equal(store.read().items[0].agentId, "new-agent");
+});
