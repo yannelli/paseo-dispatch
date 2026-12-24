@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { age, assign, github, ledger, move } from "../client/board.ts";
+import { age, assign, canAssign, github, ledger, move } from "../client/board.ts";
 
 const item = (id, status, day, fields = {}) => ({
   id, status, projectId: "patch", title: id, revision: 4, history: [],
@@ -53,6 +53,13 @@ test("assignment and local moves preserve the reviewed revision and optional ans
   });
   assert.deepEqual(move(target, "done", "   "), { action: "move", id: "clarify", revision: 4, status: "done" });
   assert.equal(move(target, "done", " Approved ").note, "Approved");
+});
+
+test("assignment respects working and stale Patch locks", () => {
+  assert.equal(canAssign(board.items[6], false), false);
+  assert.equal(canAssign(board.items[4], false), false);
+  assert.equal(canAssign({ ...board.items[0], source: "patch" }, true), false);
+  assert.equal(canAssign(board.items[1], true), true);
 });
 
 test("only HTTPS GitHub repository links are actionable", () => {

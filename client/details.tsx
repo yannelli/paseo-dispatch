@@ -2,35 +2,43 @@ import { ScrollView } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
 import { View } from "react-native";
 import type { Item } from "../shared/dispatch";
-import { age, github, labels, move, type Move } from "./board";
+import { age, canAssign, github, labels, move, type Move } from "./board";
 import { Assignment, type Actions } from "./forms";
 import { Button, Field, Ink, Warning, fill, row, useUI } from "./ui";
 import { openExternal } from "./web";
 
 type Props = {
   item: Item; project: string; actions: Actions; width: number; advance: () => void;
+  patchStale: boolean; pin: () => void;
   back?: () => void; assigning: boolean; setAssigning: (open: boolean) => void;
 };
 
-export function Details({ item, project, actions, width, advance, back, assigning, setAssigning }: Props) {
+export function Details({ item, project, actions, width, advance, back, patchStale, pin, assigning, setAssigning }: Props) {
   const { c, meta, lg, content, phone, host, navigation } = useUI();
   const [draft, setDraft] = useState("");
   const [revision, setRevision] = useState(item.revision);
   const [linkFailed, setLinkFailed] = useState(false);
   const stale = (draft.length > 0 || assigning) && revision !== item.revision;
   const disabled = actions.disabled || stale;
+  const assignable = canAssign(item, patchStale);
+  const working = item.status === "working";
   const settled = item.status === "done";
   const padding = phone ? 16 : width < 600 ? 24 : 32;
   const { agentId, url } = item;
   const wide = width >= 960;
   function edit(text: string) {
-    if (!draft && !assigning) setRevision(item.revision);
+    if (!draft && !assigning) {
+      pin();
+      setRevision(item.revision);
+    }
     setDraft(text);
   }
   function change(status: Move) {
     if (!disabled) actions.save(move(item, status, draft), () => { setDraft(""); advance(); });
   }
   function start() {
+    if (!assignable) return;
+    pin();
     if (!draft) setRevision(item.revision);
     actions.clearError();
     setAssigning(true);
@@ -56,10 +64,10 @@ export function Details({ item, project, actions, width, advance, back, assignin
     {agentId && navigation && <Button label="Open agent" icon="ArrowUpRight" outlined
       onPress={() => navigation.openAgent({ agentId, serverId: host.id })} />}
   </View>;
-  const mine = item.status === "todo" || item.status === "decision";
+  const mine = item.status === "todo";
   return <View style={fill}>
     {back && <View style={{ ...row, paddingHorizontal: 8 }}>
-      <Button label="Back" icon="ChevronLeft" onPress={back} disabled={actions.pending} />
+      <Button label="Back to list" icon="ChevronLeft" onPress={back} disabled={actions.pending} />
     </View>}
     <ScrollView style={fill} keyboardShouldPersistTaps="handled" contentContainerStyle={{
       padding, gap: 32, flexDirection: wide ? "row" : "column", alignItems: "flex-start",
@@ -71,23 +79,29 @@ export function Details({ item, project, actions, width, advance, back, assignin
             {github(url) && <Button label="GitHub" small icon="ExternalLink" onPress={open} />}
           </View>
           {linkFailed && <Warning message="Couldn’t open GitHub." retry={open} />}
-          <Ink style={{ fontSize: lg, fontWeight: "600" }}>{item.title}</Ink>
+          <Ink style={{ fontSize: Math.max(lg, content + 4), fontWeight: "600" }}>{item.title}</Ink>
           {item.status === "decision" && <Ink style={{ color: c.statusWarning, fontWeight: "600" }}>
             {item.reason === "risk" ? "Risk needs review" : "Needs clarification"}
           </Ink>}
+          {item.question && <Ink style={{ fontSize: content, lineHeight: Math.round(content * 1.5) }}>{item.question}</Ink>}
         </View>
         {!settled && <View style={{ gap: 6 }}>
           <View style={{ ...row, borderWidth: 1, borderColor: c.border, borderRadius: 7, padding: 2 }}>
             <Button label="Mine" icon="UserRound" expand small selected={mine} disabled={disabled || mine}
               onPress={() => change("todo")} />
-            <Button label="Agent" icon="Bot" expand small selected={item.status === "working"}
-              disabled={disabled} onPress={start} />
+            <Button label="Agent" icon="Bot" expand small selected={working}
+              disabled={disabled || !assignable} onPress={start} />
             <Button label="Watch" icon="Clock" expand small selected={item.status === "watching"}
               disabled={disabled || item.status === "watching"} onPress={() => change("watching")} />
           </View>
-          {item.agentId && <Ink muted style={{ fontSize: meta }}>Moving this item clears its assignment.</Ink>}
+          {working && <Ink muted style={{ fontSize: meta }}>Choose Mine to reassign. This won’t stop the agent.</Ink>}
+          {item.source === "patch" && patchStale &&
+            <Ink style={{ fontSize: meta, color: c.statusWarning }}>Waiting for a current Patch report to assign.</Ink>}
         </View>}
-        {!!item.summary && <Ink style={{ fontSize: content, lineHeight: Math.round(content * 1.5) }}>{item.summary}</Ink>}
+        {!!item.summary && item.summary !== item.question && <View style={{ gap: 5 }}>
+          {item.review && <Ink muted style={{ fontSize: meta, fontWeight: "600" }}>Patch recommends</Ink>}
+          <Ink style={{ fontSize: content, lineHeight: Math.round(content * 1.5) }}>{item.summary}</Ink>
+        </View>}
         {item.review && <Review review={item.review} />}
         {!wide && facts}
         {!settled && <View style={{ gap: 8 }}>
@@ -122,7 +136,7 @@ export function Details({ item, project, actions, width, advance, back, assignin
       {settled ? <Button primary label="Reopen" icon="RotateCcw" disabled={disabled}
         onPress={() => change(item.kind === "todo" ? "todo" : "inbox")} />
         : <>
-          <Button primary label={agentId ? "Reassign" : "Assign"} icon="Send" disabled={disabled} onPress={start} />
+          {assignable && <Button primary label={item.question ? "Reply & assign" : "Assign"} icon="Send" disabled={disabled} onPress={start} />}
           <Button outlined label="Mark handled" icon="Check" disabled={disabled} onPress={() => change("done")} />
         </>}
       {actions.pending && <Ink muted style={{ fontSize: meta }}>Saving…</Ink>}

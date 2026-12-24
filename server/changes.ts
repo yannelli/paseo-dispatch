@@ -12,8 +12,9 @@ function projectFor(projects: Project[], id: string): Project {
 }
 
 function launchFolder(project: Project): string | undefined {
-  // The maintenance checkout is reserved for the scheduled lead.
-  return project.roots.find(root => !root.endsWith("/automations/pi-rust-lead") &&
+  // Patch forbids Paseo workspaces in its checkout. The pi-rust lead owns its maintenance folder.
+  const roots = project.id === "patch" ? project.roots.slice(1) : project.roots;
+  return roots.find(root => !root.endsWith("/automations/pi-rust-lead") &&
     scopeFor([project], root)?.id === project.id);
 }
 
@@ -77,6 +78,7 @@ async function handoff(api: Api, store: Store, item: Item, change: Extract<Chang
   }
   item.status = "working";
   item.reason = null;
+  delete item.question;
   record(item, "Ryan", change.note ?? `Assigned to ${item.owner}`);
 }
 
@@ -103,6 +105,7 @@ export async function apply(board: Board, change: Change, api: Api, store: Store
     row.agentId = null;
     row.owner = null;
     row.reason = null;
+    delete row.question;
   }
   record(row, "Ryan", change.note ?? `Moved to ${row.status}`);
 }

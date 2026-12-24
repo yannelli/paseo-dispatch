@@ -14,6 +14,7 @@ export const item = z.object({
   title: z.string(), summary: z.string(), status, reason: reason.nullable(),
   url: z.string().nullable(), ref: z.string().nullable(), source: z.enum(["patch", "agent", "user"]),
   agentId: id.nullable(), owner: z.string().nullable(), createdAt: z.string(), updatedAt: z.string(),
+  question: note.optional(),
   review: z.object({ author: z.string(), head: z.string(), change: z.string(), risks: z.array(z.string()) }).optional(),
   history: z.array(z.object({ at: z.string(), actor: z.string(), text: z.string() })),
 });

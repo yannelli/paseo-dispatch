@@ -66,9 +66,12 @@ test("agents claim only once, ask a single question and wait for the owner", asy
   await call({ action: "ask", id, revision: 2, note: "Deploy to production? Recommend staging.", reason: "risk" });
   await assert.rejects(call({ action: "complete", note: "ok", id, revision: 3 }), /unavailable/);
   assert.equal(store.read().items[0].status, "decision");
-  await store.transaction(b => apply(b, { action: "move", id, revision: 3, note: "Staging only", status: "todo" }));
-  await call({ action: "claim", id, revision: 4 });
-  await call({ action: "complete", id, note: "Staging checked", revision: 5 });
+  await store.transaction(b => apply(b, { action: "note", id, revision: 3, note: "Check first" }));
+  assert.equal(store.read().items[0].question, "Deploy to production? Recommend staging.");
+  await store.transaction(b => apply(b, { action: "move", id, revision: 4, note: "Staging only", status: "todo" }));
+  assert.equal(store.read().items[0].question, undefined);
+  await call({ action: "claim", id, revision: 5 });
+  await call({ action: "complete", id, note: "Staging checked", revision: 6 });
   assert.equal(store.read().items[0].status, "done");
   await assert.rejects(call({ ...added, note: "too\nlong" }));
   assert.equal(change.safeParse({ action: "create", projectId: "patch", title: "x".repeat(101) }).success, false);
@@ -95,6 +98,22 @@ test("handoff filters project, rechecks live cwd, queues and never sends contrib
   assert.doesNotMatch(sent[0][0], /bad external text/);
   await assert.rejects(assign(), /changed/);
   assert.equal(sent.length, 1);
+});
+
+test("new Patch reviews never open a workspace in the scanner checkout", async t => {
+  const { home, store, open } = await setup(t);
+  await store.transaction(b => apply(b, { action: "create", projectId: "patch", title: "Review CI" }));
+  const item = store.read().items[0];
+  const create = async ({ cwd }) => {
+    assert.equal(cwd, join(home, ".paseo/plugin-data/paseo-dispatch/reviews"));
+    assert.equal(scopeFor(store.projects, cwd).id, "patch");
+    const session = await open(cwd, "reviewer");
+    assert.equal(session.tools.length, 2);
+    return { id: "reviewer" };
+  };
+  await store.transaction(b => apply(b, { action: "assign", id: item.id, revision: item.revision,
+    agentId: "new" }, { agents: { create } }, store));
+  assert.equal(store.read().items[0].agentId, "reviewer");
 });
 
 test("new handoff uses the safe project checkout and preserves tasks on a failed launch", async t => {

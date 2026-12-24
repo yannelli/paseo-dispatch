@@ -43,11 +43,12 @@ export function List({ board, view, queue, project, selected, search, setSearch,
     <View style={{ ...row, minHeight: 48, paddingHorizontal: 8, borderBottomWidth: 1, borderColor: c.border }}>
       {search !== null ? <>
         <View style={fill}><Field autoFocus accessibilityLabel="Search all queues" placeholder="Search all queues"
-          autoCorrect={false} autoCapitalize="none" value={search} onChangeText={setSearch} /></View>
+          autoCorrect={false} autoCapitalize="none" value={search} onChangeText={setSearch}
+          onKeyPress={({ nativeEvent }) => { if (nativeEvent.key === "Escape") setSearch(null); }} /></View>
         <Button label="Close search" icon="X" iconOnly onPress={() => setSearch(null)} />
       </> : <>
         <ScrollView horizontal style={fill} showsHorizontalScrollIndicator={false} contentContainerStyle={{ ...row }}>
-          {main.map(key => <Button key={key} label={queues[key]} small selected={key === queue}
+          {main.map(key => <Button key={key} label={key === "todo" && counts.todo ? `Tasks ${counts.todo}` : queues[key]} selected={key === queue}
             onPress={() => change(key)} />)}
           <Button label="More queues" icon={more ? "ChevronUp" : "ChevronDown"} iconOnly
             selected={more || extra.some(key => key === queue)} onPress={() => setMore(!more)} />
@@ -78,11 +79,11 @@ export function List({ board, view, queue, project, selected, search, setSearch,
         offset: info.averageItemLength * info.index, animated: false,
       })}
       ListHeaderComponent={<>
-        <PatchAlert patch={patch} />
+        {inbox && <PatchAlert patch={patch} />}
         <View style={{ ...row, gap: 8, paddingHorizontal: 16, minHeight: 36 }}>
-          <Ink style={{ fontWeight: "600", fontSize: meta }}>{searching ? "Results" : inbox ? "Decisions" : queues[queue]}</Ink>
-          <Ink muted style={{ fontSize: meta }}>{searching ? live.length + done.length : inbox ? counts.decision : counts[queue]}</Ink>
-          {inbox && <Ink muted style={{ flex: 1, textAlign: "right", fontSize: meta }}>{counts.inbox - counts.decision} in inbox</Ink>}
+          <Ink style={{ fontWeight: "600" }}>{searching ? "Results" : inbox && counts.decision ? "Decisions" : queues[queue]}</Ink>
+          <Ink muted>{searching ? live.length + done.length : inbox && counts.decision ? counts.decision : counts[queue]}</Ink>
+          {inbox && counts.decision > 0 && <Ink muted style={{ flex: 1, textAlign: "right", fontSize: meta }}>{counts.inbox - counts.decision} in inbox</Ink>}
         </View>
         {!live.length && !(done.length && (searching || queue === "done")) && !(issue && inbox) &&
           <View style={{ paddingHorizontal: 16, paddingVertical: 12, alignItems: "flex-start", gap: 8 }}>
@@ -96,7 +97,7 @@ export function List({ board, view, queue, project, selected, search, setSearch,
           <Button label={`Working ${counts.working}`} icon="Bot" small onPress={() => change("working")} />
           <Button label={`Watching ${counts.watching}`} icon="Clock" small onPress={() => change("watching")} />
         </View>}
-        <Horizon patch={patch} refresh={refresh} busy={refreshing || pending} />
+        {inbox && <Horizon patch={patch} refresh={refresh} busy={refreshing || pending} />}
         {done.length > 0 && queue !== "done" && <View style={{ ...row, paddingHorizontal: 8 }}>
           <Button label={`Handled ${done.length}`} small icon="CheckCheck" onPress={() => change("done")} />
         </View>}
@@ -126,11 +127,11 @@ function Line({ entry: { item, event }, project, selected, pending, open }: {
       backgroundColor: selected || pressed ? c.surface2 : hover ? c.surface1 : c.surface0 })}>
     <Rail item={item} selected={selected} />
     <View style={{ ...fill, gap: 4 }}>
-      <Ink lines={decision || event ? 2 : 1} muted={done && !selected}
+      <Ink lines={decision || event || item.status === "inbox" ? 2 : 1} muted={done && !selected}
         style={{ fontSize: phone ? base : sm, fontWeight: done ? "400" : decision || item.status === "inbox" ? "600" : "500" }}>
         {event?.text ?? item.title}
       </Ink>
-      {decision && phone && !!item.summary && <Ink lines={2}>{item.summary}</Ink>}
+      {decision && <Ink lines={2}>{item.question || item.summary}</Ink>}
       {!done && <Ink lines={1} muted={!selected} style={{ fontSize: meta }}>{info.filter(Boolean).join("  ·  ")}</Ink>}
     </View>
     <Ink muted={!selected} style={{ fontSize: meta }}>{age(time)}</Ink>

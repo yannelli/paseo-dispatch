@@ -19,7 +19,7 @@ const update = z.discriminatedUnion("action", [
 type Update = z.infer<typeof update>;
 function summary(row: Item) {
   const { id, revision, title, kind, status, owner, reason, ref, url, summary, updatedAt } = row;
-  return { id, revision, title, kind, status, owner, reason, ref, url, summary, updatedAt, latest: row.history[0] };
+  return { id, revision, title, kind, status, owner, reason, ref, url, summary, question: row.question, updatedAt, latest: row.history[0] };
 }
 
 function act(row: Item, input: Exclude<Update, { action: "add" }>, agent: PluginHookAgent): void {
@@ -39,6 +39,7 @@ function act(row: Item, input: Exclude<Update, { action: "add" }>, agent: Plugin
   if (input.action === "ask") {
     row.status = "decision";
     row.reason = input.reason;
+    row.question = input.note;
   } else if (input.action === "complete") {
     row.status = "done";
   } else if (input.action === "release") {
@@ -66,7 +67,10 @@ function toolsFor(store: Store, project: Project, agentId: string) {
         if (id) {
           const item = scoped.find(i => i.id === id);
           if (!item) return { isError: true, text: "Item not found." };
-          return { structuredContent: { ...summary(item), mine: item.agentId === agent.id, history: item.history.slice(0, 5) } };
+          return { structuredContent: {
+            ...summary(item), mine: item.agentId === agent.id, history: item.history.slice(0, 5),
+            ...(item.source === "patch" ? { stale: board.patch.stale, review: item.review } : {}),
+          } };
         }
         const open = scoped.filter(i => i.status !== "done").sort((a, b) =>
           Number(b.agentId === agent.id) - Number(a.agentId === agent.id) || b.updatedAt.localeCompare(a.updatedAt));
@@ -101,6 +105,7 @@ function toolsFor(store: Store, project: Project, agentId: string) {
             if (parsed.reason) {
               row.status = "decision";
               row.reason = parsed.reason;
+              row.question = parsed.note;
               row.owner = agent.title?.slice(0, 60) || agent.provider;
               row.agentId = agent.id;
             }

@@ -20,7 +20,7 @@ function setup(t) {
     discussions: {}, thread_notes: {}, resolved: [] };
   writeFileSync(join(folder, "reviews/project/1.md"),
     "# yannelli/project #1: Save imports\n- Author: team-member (branch)\n- Head: a\n" +
-    "**Summary:** Imports persist. Next sentence.\n**Risks:**\n1. Duplicates a file.\n**Suggested call:** Wait. Tests failed.");
+    "**Summary:** Imports persist. `add` is unchanged.\n**Risks:**\n1. Duplicates a `file`. Check permissions.\n**Suggested call:** Wait. Tests failed.");
   const file = join(folder, "state.json");
   writeFileSync(file, JSON.stringify(state));
   const root = join(home, ".paseo");

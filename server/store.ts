@@ -53,10 +53,14 @@ export class Store {
     const dir = join(root, "plugin-data", "paseo-dispatch");
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     this.path = join(dir, "board.json");
-    const projects = initialProjects(home);
+    const reviewFolder = join(dir, "reviews");
+    mkdirSync(reviewFolder, { recursive: true, mode: 0o700 });
+    const projects = initialProjects(home, reviewFolder);
     this.folder = projects[0].roots[0];
     try {
       this.data = database.parse(JSON.parse(readFileSync(this.path, "utf8")));
+      // Built-in roots follow this daemon, not paths from a copied board.
+      this.data.projects = [...projects, ...this.data.projects.filter(p => !projects.some(b => b.id === p.id))];
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
       this.data = {

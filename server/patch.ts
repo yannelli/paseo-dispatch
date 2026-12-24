@@ -22,6 +22,11 @@ function line(value: string, max = 100): string {
   return flat.length <= max ? flat : flat.slice(0, max - 1).trimEnd() + "…";
 }
 
+function firstSentence(text: string): string {
+  const plain = text.replace(/`([^`]+)`/g, "$1");
+  return line(plain.split(/(?<=[.!?])\s+/)[0], 240);
+}
+
 function review(folder: string, repo: string, number: string, head: string | undefined) {
   const path = join(folder, "reviews", repo.replace(/^yannelli\//, ""), `${number}.md`);
   let body: string;
@@ -34,12 +39,12 @@ function review(folder: string, repo: string, number: string, head: string | und
   if (!head || !body.split(/\r?\n/).includes(`- Head: ${head}`)) return null;
   const summary = body.match(/^\*\*Summary:\*\* (.+)$/m)?.[1] ?? "";
   const riskSection = body.split(/^\*\*Risks:\*\*/m)[1]?.split(/^\*\*Suggested call:/m)[0] ?? "";
-  const risks = Array.from(riskSection.matchAll(/^\d+\. (.+)$/gm), match => line(match[1], 240))
+  const risks = Array.from(riskSection.matchAll(/^\d+\. (.+)$/gm), match => firstSentence(match[1]))
     .filter(risk => !/^none found\.?$/i.test(risk)).slice(0, 6);
   return {
     review: {
       author: body.match(/^- Author: ([\w-]+)/m)?.[1] ?? "",
-      head, change: line(summary.split(/(?<=\.)\s+(?=[A-Z])/)[0], 240), risks,
+      head, change: firstSentence(summary), risks,
     },
     title: body.match(/^# [^\n]+? #\d+: (.+)$/m)?.[1],
     call: body.match(/^\*\*Suggested call:\*\* (.+)$/m)?.[1],

@@ -81,7 +81,8 @@ function Workspace({ data, state }: { data: Board; state: ReturnType<typeof useD
         disabled={state.disabled} pending={state.pending} />
     </View>
     {active ? <Details key={active.id} item={active} project={view.names.get(active.projectId) ?? active.projectId}
-      actions={state} advance={advance} width={split ? width - left : width}
+      actions={form === "project" || form === "capture" ? { ...state, error: null } : state}
+      patchStale={data.patch.stale} pin={() => select(active.id)} advance={advance} width={split ? width - left : width}
       back={drilling ? () => { close(); select(null); } : undefined}
       assigning={form === "assign"} setAssigning={show => setForm(show ? "assign" : null)} />
       : split && <View style={{ ...fill, alignItems: "flex-start", padding: 32, gap: 16 }}>

@@ -42,7 +42,7 @@ export function ledger(board: Board, projectId: string | null, queue: Queue, sea
     counts[item.status]++;
     counts.activity += item.history.length;
     if (terms.length) {
-      const text = [names.get(item.projectId), item.title, item.ref, item.summary, item.owner,
+      const text = [names.get(item.projectId), item.title, item.ref, item.summary, item.question, item.owner,
         item.url, item.status, item.review?.author, item.review?.head, item.review?.change,
         ...item.history.flatMap(event => [event.actor, event.text])].join(" ").toLowerCase();
       if (!terms.every(term => text.includes(term))) continue;
@@ -66,6 +66,10 @@ export function ledger(board: Board, projectId: string | null, queue: Queue, sea
 }
 
 export type Ledger = ReturnType<typeof ledger>;
+
+export function canAssign(item: Item, patchStale: boolean): boolean {
+  return item.status !== "working" && item.status !== "done" && !(item.source === "patch" && patchStale);
+}
 
 export function move(item: Item, status: Move, text = ""): Change {
   const note = text.trim();

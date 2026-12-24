@@ -13,21 +13,21 @@ export function Rail({ item, selected }: { item?: Item; selected?: boolean }) {
   const risk = decision && item.reason === "risk";
   const ring = stop === 2 || (decision && !risk);
   const color = decision ? c.statusWarning : c.foregroundMuted;
-  const size = decision ? 10 : ring ? 8 : 6;
+  const size = decision || item?.status === "inbox" ? 10 : ring ? 8 : 6;
   return <View style={{ ...row, width: 44, height: 20, justifyContent: "center" }}
     accessible={!item} accessibilityLabel={!item ? "You, agent, waiting" : undefined}>
     {selected && <View style={{ position: "absolute", width: 28, height: 1, backgroundColor: c.foreground }} />}
     {stops.map((icon, index) =>
       <View key={icon} style={{ width: 14, alignItems: "center" }}>
         {!item ? <Icon name={icon} color={c.foregroundMuted} size={12} />
-          : index !== stop || item.status === "inbox"
+          : index !== stop || (item.status === "inbox" && !item.review)
             ? <View style={{ width: 3, height: 3, backgroundColor: c.foregroundMuted, opacity: 0.35, borderRadius: 2 }} />
           : item.status === "working" || item.status === "done"
             ? <Icon name={item.status === "working" ? "Bot" : "Check"} color={selected ? c.foreground : color} size={14} />
             : <View style={{ width: size, height: size, borderRadius: risk ? 1 : size,
                 transform: [{ rotate: risk ? "45deg" : "0deg" }],
                 borderWidth: ring ? 2 : 0, borderColor: color,
-                backgroundColor: ring ? selected ? c.surface2 : c.surface0 : color }} />}
+                backgroundColor: ring ? selected ? c.surface2 : c.surface0 : item.status === "inbox" ? c.foreground : color }} />}
       </View>)}
   </View>;
 }

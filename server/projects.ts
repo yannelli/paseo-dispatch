@@ -4,9 +4,9 @@ import { isAbsolute, join, relative, sep } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { Project } from "../shared/dispatch";
 
-export function initialProjects(home = homedir()): Project[] {
+export function initialProjects(home: string, reviewFolder: string): Project[] {
   return [
-    { id: "patch", name: "PR attention", roots: [join(home, "automations/pr-attention")] },
+    { id: "patch", name: "PR attention", roots: [join(home, "automations/pr-attention"), reviewFolder] },
     { id: "pi-rust", name: "pi-rust", roots: [
       join(home, "automations/pi-rust-lead"),
       join(home, "workspace/pi-rust"),
