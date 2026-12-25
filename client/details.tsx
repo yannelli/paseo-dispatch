@@ -1,6 +1,7 @@
 import { Icon, ScrollView } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
 import { View } from "react-native";
+import { canHandoff } from "../shared/access";
 import type { Item, Project } from "../shared/dispatch";
 import { ProjectMark, TaskLabels } from "./marks";
 import { age, canAssign, github, move, type Move } from "./board";
@@ -13,11 +14,11 @@ import { openExternal } from "./web";
 
 type Props = {
   item: Item; project?: Project; actions: Actions; width: number; advance: () => void;
-  patchStale: boolean; pin: () => void;
+  agentTools: boolean; patchStale: boolean; pin: () => void;
   back?: () => void; assigning: boolean; setAssigning: (open: boolean) => void;
 };
 
-export function Details({ item, project, actions, width, advance, back, patchStale, pin, assigning, setAssigning }: Props) {
+export function Details({ item, project, agentTools, actions, width, advance, back, patchStale, pin, assigning, setAssigning }: Props) {
   const { tone, sm, meta, lg, content, compact: phone, split, gutter, host, navigation } = useUI();
   const [draft, setDraft] = useState("");
   const [revision, setRevision] = useState(item.revision);
@@ -26,7 +27,7 @@ export function Details({ item, project, actions, width, advance, back, patchSta
   const [writing, setWriting] = useState(false);
   const stale = (draft.length > 0 || assigning) && revision !== item.revision;
   const disabled = actions.disabled || stale;
-  const assignable = canAssign(item, patchStale);
+  const assignable = canHandoff(agentTools, project?.access) && canAssign(item, patchStale);
   const working = item.status === "working";
   const settled = item.status === "done";
   const padding = split ? width >= 800 ? 48 : 40 : gutter;

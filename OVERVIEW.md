@@ -10,7 +10,26 @@ The PR attention project reads Patch’s saved reports from ~/automations/pr-att
 
 The pi-rust project covers ~/automations/pi-rust-lead, ~/workspace/pi-rust and ~/workspace/pi-rust-extensions. It includes matching Patch entries and project tasks. Dispatch does not change the lead’s locks, schedules or reports.
 
-Add other projects with an existing absolute folder inside your workspace. Folders cannot overlap. Tool-capable agents get dispatch_list and dispatch_update when opened inside a configured project. They can claim, report and finish work or ask for a decision. A newly added folder takes effect on the next agent session open. Agent scope limits these tools, not an agent’s existing file permissions.
+Add other projects with an existing absolute folder inside your workspace. Folders cannot overlap. Open **Project settings → Project access** and select a project. New folders start Disabled. Built-in projects and existing folders on boards that predate access controls keep their original Full access. Upgrading from the optional kit preserves saved restrictions, the global switch and each project’s sharing choices. Upgrading does not authorize a phone or turn on sharing.
+
+- **Full** allows both `dispatch_list` and `dispatch_update`.
+- **Read only** allows `dispatch_list`.
+- **Restricted** lets you select individual operations, including task and project icons.
+- **Disabled** removes both tools.
+
+Turn off **Enable Dispatch agent tools** to stop Dispatch tools and assignments everywhere. Restrictions apply to the next call even in open sessions. Reopen agents to refresh their tools and instructions. These controls do not change agent file permissions.
+
+## Switchboard inbox
+
+Under **Project access**, turn on **Publish snapshots** to share a project’s tasks, decisions, links and up to five recent history entries. Match its project ID in Switchboard to relay snapshots to authorized devices. **Accept owner actions** separately permits marking items handled and answering decisions. An answer saves the note and returns the item to Tasks without contacting an agent. Turning off snapshots also turns off actions. Both options start off.
+
+## Private phone access
+
+Open `/dispatch/` on your paired hub and sign in with the master passkey. In **Project settings → Phone access**, enter the phone fingerprint, select projects and choose **Authorize phone**. This replaces any previous phone. The phone can read and edit those projects, including history. Use **Revoke phone** to stop access.
+
+**Allow existing agent assignments** starts off. It requires an already connected agent with both tools, the global switch on, and **List tasks** and **Complete** allowed in that project. Disabling tools blocks further assignments without taking away the phone’s board access. A phone cannot launch agents or change permissions.
+
+Phone access and Switchboard inbox sharing are independent. Changing one never grants or revokes the other. Under `plugin-data/paseo-dispatch`, the phone grant and short-lived sync files live in `phone/`. Project settings live in `board.json` and inbox exports in `switchboard/`.
 
 ## Icons
 

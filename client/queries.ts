@@ -45,6 +45,8 @@ export function useDispatch(hostId: string) {
 
 function failure(change: Change): string {
   switch (change.action) {
+    case "projectAccess":
+    case "agentTools": return "Couldn’t change access. Check the latest settings.";
     case "projectIcon": return "Couldn’t save icon. Reopen to retry.";
     case "project": return "Couldn’t add project. Check the folder and name.";
     case "create": return "Couldn’t add task. Check Tasks before retrying.";

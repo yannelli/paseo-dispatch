@@ -83,16 +83,17 @@ export function ProjectTabs({ width, projects, decisions, selected, select, open
 
 type Settings = Pick<Props, "projects" | "selected" | "select"> & {
   values: Preferences; save: (patch: Partial<Preferences>) => void; actions: Actions; close: () => void;
-  add: () => void; icons: () => void; saving: boolean;
+  add: () => void; icons: () => void; access: () => void; saving: boolean;
 };
 
-export function ProjectSettings({ projects, selected, select, values, save, close, actions, add, icons, saving }: Settings) {
+export function ProjectSettings({ projects, selected, select, values, save, close, actions, add, icons, access, saving }: Settings) {
   const { compact, tone } = useUI();
   const device = compact ? "phone" : "desktop";
   const [search, filter] = useState("");
   const { pinned } = values;
   return <Form actions={actions} close={close} title="Project settings">
     <View style={{ ...row, gap: 8, flexWrap: "wrap" }}>
+      <Button label="Project access" icon="Shield" onPress={access} disabled={actions.disabled} />
       <Button label="Project icons" icon="Palette" onPress={icons} disabled={actions.disabled} />
       <Button label="Add project" icon="FolderPlus" onPress={add} disabled={actions.disabled} />
     </View>
