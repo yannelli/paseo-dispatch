@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Pressable, View, type ScrollView as NativeScroll } from "react-native";
 import type { Project } from "../shared/dispatch";
 import { Form, type Actions } from "./forms";
+import { PhoneAccess } from "./phone-access";
 import { ProjectMark } from "./marks";
 import { layouts, projectTabs, type Preferences } from "./tabs";
 import { Button, Field, Ink, row, useUI } from "./ui";
@@ -95,6 +96,7 @@ export function ProjectSettings({ projects, selected, select, values, save, clos
       <Button label="Project icons" icon="Palette" onPress={icons} disabled={actions.disabled} />
       <Button label="Add project" icon="FolderPlus" onPress={add} disabled={actions.disabled} />
     </View>
+    <PhoneAccess projects={projects} />
     <Ink muted>{compact ? "Phone tabs" : "Desktop tabs"}</Ink>
     <View style={{ ...row, flexWrap: "wrap", gap: 4 }}>
       {layouts.map(mode => <Button small key={mode} label={mode} selected={values[device] === mode}

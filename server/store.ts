@@ -42,6 +42,7 @@ function save(path: string, data: Data): void {
 }
 
 export class Store {
+  readonly dir: string;
   readonly connected = new Set<string>();
   private readonly path: string;
   private readonly folder: string;
@@ -50,7 +51,7 @@ export class Store {
   private queue: Promise<void> = Promise.resolve();
 
   constructor(home = homedir(), root = process.env.PASEO_HOME || join(home, ".paseo")) {
-    const dir = join(root, "plugin-data", "paseo-dispatch");
+    const dir = this.dir = join(root, "plugin-data", "paseo-dispatch");
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     this.path = join(dir, "board.json");
     const reviewFolder = join(dir, "reviews");
