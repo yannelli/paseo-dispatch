@@ -10,7 +10,7 @@ The PR attention project reads Patch’s saved reports from ~/automations/pr-att
 
 The pi-rust project covers ~/automations/pi-rust-lead, ~/workspace/pi-rust and ~/workspace/pi-rust-extensions. It includes matching Patch entries and project tasks. Dispatch does not change the lead’s locks, schedules or reports.
 
-Add other projects with an existing absolute folder inside your workspace. Folders cannot overlap. Open **Project settings → Project access** and select a project. New folders start Disabled. Built-in projects and existing folders on boards that predate access controls keep their original Full access. Upgrading from the optional kit preserves saved restrictions, the global switch and each project’s sharing choices. Upgrading does not authorize a phone or turn on sharing.
+Add other projects with an existing absolute folder inside your workspace. Folders cannot overlap. Open **Project settings → Project access** and select a project. New folders start Disabled. Built-in projects and existing folders on boards that predate access controls keep their original Full access. Upgrading preserves saved restrictions, the global switch and each project’s sharing choices. Upgrading does not authorize a phone or turn on sharing.
 
 - **Full** allows both `dispatch_list` and `dispatch_update`.
 - **Read only** allows `dispatch_list`.
@@ -25,7 +25,7 @@ Under **Project access**, turn on **Publish snapshots** to share a project’s t
 
 ## Private phone access
 
-Open `/dispatch/` on your paired hub and sign in with the master passkey. In **Project settings → Phone access**, enter the phone fingerprint, select projects and choose **Authorize phone**. This replaces any previous phone. The phone can read and edit those projects, including history. Use **Revoke phone** to stop access.
+Use the [phone setup guide](https://github.com/yannelli/paseo-switchboard-hub/blob/main/README.md#install-dispatch-on-a-phone). Upgrade the hub first, then install both plugins on the board daemon. Open `/dispatch/` on the hub’s HTTPS origin, install the app and sign in with the master passkey. In strict mode approve the Dispatch browser in **Manage hub**. In **Project settings → Phone access**, enter the phone fingerprint, select projects and choose **Authorize phone**. This replaces any previous phone. The phone can read and edit those projects, including history. Compare the host fingerprint with **Switchboard → Network → Host fingerprint** before connecting. Use **Revoke phone** to stop sharing. Allow all does not authorize a phone.
 
 **Allow existing agent assignments** starts off. It requires an already connected agent with both tools, the global switch on, and **List tasks** and **Complete** allowed in that project. Disabling tools blocks further assignments without taking away the phone’s board access. A phone cannot launch agents or change permissions.
 
