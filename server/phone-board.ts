@@ -3,7 +3,8 @@ import { z } from "zod";
 import { note, title, type Board } from "../shared/dispatch";
 import type { Access } from "../shared/phone";
 import { category, priority } from "../shared/visuals";
-import { apply, candidates } from "./changes";
+import { canHandoff } from "../shared/access";
+import { assignItem, candidates } from "./changes";
 import { create, current, record, type Store } from "./store";
 
 type Api = PluginHandlerContext["paseo"];
@@ -28,7 +29,10 @@ export async function phoneAgents(store: Store, grant: Access, api?: Api) {
 
 export function phoneBoard(board: Board, grant: Access, agents: Awaited<ReturnType<typeof phoneAgents>>) {
   const projects = board.projects.filter(p => grant.projects.includes(p.id))
-    .map(({ id, name, icon, agentIcon }) => ({ id, name, icon: icon ?? agentIcon, agents: agents[id] ?? [] }));
+    .map(({ id, name, icon, agentIcon, access }) => ({
+      id, name, icon: icon ?? agentIcon,
+      agents: grant.assignments && canHandoff(board.agentTools, access) ? agents[id] ?? [] : [],
+    }));
   const items = board.items.filter(i => grant.projects.includes(i.projectId)).map(item => ({
     ...item, stale: item.source === "patch" && board.patch.stale,
     url: item.url && /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/\w+\/\d+$/.test(item.url) ? item.url : null,
@@ -47,11 +51,11 @@ export async function phoneEdit(store: Store, board: Board, grant: Access, raw: 
     return;
   }
   const item = current(board.items, change.id, change.revision, change.projectId);
-  if (item.source === "patch" && board.patch.stale) throw new Error("Patch unavailable.");
   if (change.action === "assign") {
     if (!grant.assignments || !api) throw new Error("Assignments unavailable.");
-    return apply(board, change, api, store);
+    return assignItem(board, item, change, api, store);
   }
+  if (item.source === "patch" && board.patch.stale) throw new Error("Patch unavailable.");
   if (change.action === "answer" && (item.status !== "decision" || !item.question || !item.agentId)) {
     throw new Error("No pending decision.");
   }

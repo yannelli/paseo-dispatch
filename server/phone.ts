@@ -122,9 +122,11 @@ export class Phone {
       if (grant !== this.grant || this.stopped) return;
       this.receipt = { id: input.id, ok };
     }
-    const local = await this.store.transaction();
+    await this.store.transaction();
     const agents = await phoneAgents(this.store, grant, this.api);
     if (grant !== this.grant || this.stopped) return;
+    // Project access may change during agent discovery.
+    const local = this.store.read();
     // Store replaces both arrays on commit. Patch staleness can change in place.
     const source = { items: local.items, projects: local.projects, stale: local.patch.stale, agents: JSON.stringify(agents) };
     const prior = this.source;

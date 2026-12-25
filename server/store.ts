@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { board, type Board, type Item, type Project } from "../shared/dispatch";
+import { initialAccess } from "../shared/access";
 import { initialProjects } from "./projects";
 import { mergePatch, overdue, readPatch } from "./patch";
 import { recentRuns } from "./runs";
@@ -59,17 +60,27 @@ export class Store {
     const projects = initialProjects(home, reviewFolder);
     this.folder = projects[0].roots[0];
     try {
-      this.data = database.parse(JSON.parse(readFileSync(this.path, "utf8")));
+      const savedBoard = JSON.parse(readFileSync(this.path, "utf8"));
+      this.data = database.parse(savedBoard);
       // Built-in roots follow this daemon, not paths from a copied board.
       const saved = this.data.projects;
+      // Only boards predating access controls implicitly granted both native tools.
+      const native = savedBoard.accessRevision === undefined && savedBoard.agentTools === undefined &&
+        saved.every(project => !project.access);
+      for (const project of saved) {
+        project.access ??= initialAccess(native ? "full" : "disabled");
+      }
       this.data.projects = [
-        ...projects.map(p => ({ ...saved.find(old => old.id === p.id), ...p })),
+        ...projects.map(p => {
+          const prior = saved.find(old => old.id === p.id);
+          return { ...prior, ...p, access: prior?.access ?? p.access };
+        }),
         ...saved.filter(p => !projects.some(b => b.id === p.id)),
       ];
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
       this.data = {
-        items: [], tokens: {}, projects,
+        items: [], tokens: {}, projects, agentTools: true, accessRevision: 0,
         patch: { lastRun: null, repos: 0, error: null, stale: true, runs: [] },
       };
     }
@@ -104,8 +115,8 @@ export class Store {
   }
 
   read(): Board {
-    const { projects, items, patch } = this.data;
-    return { projects, items, patch };
+    const { projects, items, patch, agentTools, accessRevision } = this.data;
+    return { projects, items, patch, agentTools, accessRevision };
   }
 
   // One writer per plugin process. A handoff may await a host call before committing.

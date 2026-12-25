@@ -2,6 +2,7 @@ import { realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, relative, sep } from "node:path";
 import { randomUUID } from "node:crypto";
+import { initialAccess } from "../shared/access";
 import type { Project } from "../shared/dispatch";
 
 export function initialProjects(home: string, reviewFolder: string): Project[] {
@@ -12,7 +13,7 @@ export function initialProjects(home: string, reviewFolder: string): Project[] {
       join(home, "workspace/pi-rust"),
       join(home, "workspace/pi-rust-extensions"),
     ] },
-  ];
+  ].map(project => ({ ...project, access: initialAccess("full") }));
 }
 
 function contains(root: string, path: string): boolean {
@@ -55,5 +56,5 @@ export function addProject(projects: Project[], name: string, root: string): voi
   if (projects.some(p => p.roots.some(r => contains(r, path) || contains(path, r)))) {
     throw new Error("Folder overlaps an existing project.");
   }
-  projects.push({ id: randomUUID(), name, roots: [path] });
+  projects.push({ id: randomUUID(), name, roots: [path], access: initialAccess() });
 }
