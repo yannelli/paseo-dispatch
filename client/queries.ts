@@ -12,7 +12,7 @@ export function useDispatch(hostId: string) {
   const queryKey = ["dispatch", hostId, "board"];
   const board = useQuery({
     queryKey, queryFn: () => read({}), retry: false,
-    refetchInterval: 30_000, refetchIntervalInBackground: false,
+    refetchInterval: 5_000, refetchIntervalInBackground: false,
     placeholderData: undefined,
   });
   const pending = useRef(false);
