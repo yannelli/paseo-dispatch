@@ -9,6 +9,7 @@ import { EmptyQueue, List } from "./list";
 import { Header, Navigation } from "./navigation";
 import { ProjectSettings, ProjectTabs } from "./project-tabs";
 import { tabSettings, type Preferences } from "./tabs";
+import { ProjectAccess } from "./project-access";
 import { ProjectIcons } from "./project-icons";
 import { useDispatch } from "./queries";
 import { Frame, Host, Ink, Warning, fill, useUI } from "./ui";
@@ -56,7 +57,7 @@ function Workspace({ data, state, initial, saving, persist }: {
   function setProject(project: string | null) { save({ project }); select(null); }
   const [search, setSearch] = useState<string | null>(null);
   const [id, select] = useState<string | null>(params.item ?? null);
-  const [form, setForm] = useState<"capture" | "project" | "assign" | "icons" | "settings" | null>(null);
+  const [form, setForm] = useState<"capture" | "project" | "assign" | "icons" | "settings" | "access" | null>(null);
   const split = width >= 1024;
   const compact = width < 640;
   const gutter = compact ? 16 : split ? 32 : 24;
@@ -112,7 +113,7 @@ function Workspace({ data, state, initial, saving, persist }: {
           disabled={state.disabled} pending={state.pending} />
       </View>
       {(active || split) && <View style={{ ...fill, backgroundColor: tone.paper, borderRadius: split ? 16 : 0, borderColor: tone.divider, borderWidth: split ? 1 : 0, overflow: "hidden" }}>
-        {active ? <Details key={active.id} item={active} project={data.projects.find(p => p.id === active.projectId)}
+        {active ? <Details key={active.id} item={active} agentTools={data.agentTools} project={data.projects.find(p => p.id === active.projectId)}
           actions={form && form !== "assign" ? { ...state, error: null } : state}
           patchStale={data.patch.stale} pin={() => select(active.id)} advance={advance} width={split ? width - left - 16 : width}
           back={drilling ? () => { close(); select(null); } : undefined}
@@ -127,7 +128,8 @@ function Workspace({ data, state, initial, saving, persist }: {
     {compact && !drilling && navigation}
     {form === "settings" && <ProjectSettings projects={data.projects} selected={project} select={setProject}
       values={prefs} save={save} actions={state} close={close} saving={saving}
-      add={() => setForm("project")} icons={() => setForm("icons")} />}
+      add={() => setForm("project")} icons={() => setForm("icons")} access={() => setForm("access")} />}
+    {form === "access" && <ProjectAccess board={data} projectId={project} actions={state} close={close} />}
     {form === "icons" && <ProjectIcons projects={data.projects} projectId={project} actions={state} close={close} />}
     {form === "capture" && <Capture board={data} projectId={project} actions={state} close={close}
       onCreated={chosen => { setProject(chosen); go("todo"); }} />}

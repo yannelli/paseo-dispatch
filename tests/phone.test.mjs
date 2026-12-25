@@ -9,6 +9,8 @@ import { load } from "./load.mjs";
 const { Store, create, record } = load("../server/store.ts");
 const { Phone } = load("../server/phone.ts");
 const { phoneEdit } = load("../server/phone-board.ts");
+const { apply } = load("../server/changes.ts");
+const { attachAgents } = load("../server/agents.ts");
 
 test("phone sync is opt-in, scoped, revision checked and revocable", async t => {
   const home = mkdtempSync(join(tmpdir(), "phone-"));
@@ -98,4 +100,65 @@ test("assignment requires a current connected project agent and sends no user te
   assert.equal(store.read().items[0].agentId, agent.id);
   assert.equal(sent.length, 1);
   assert(!sent[0].includes("Secret"));
+});
+
+test("a connected phone loses assignment choices and pending edits on project or global disable", async t => {
+  const home = mkdtempSync(join(tmpdir(), "phone-"));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const store = new Store(home, join(home, "data"));
+  const [project] = store.projects;
+  const agent = { id: "editor", title: "Editor", cwd: project.roots[1], status: "idle" };
+  let open;
+  attachAgents({ addHook(name, cb) { if (name === "agent.open.before") open = cb; } }, store);
+  await open({ request: { agentId: agent.id, cwd: agent.cwd, tools: [], capabilities: { tools: true, disabledTools: [] } } });
+  const row = create(project.id, "Review schedule", "", "user", "Owner");
+  await store.transaction(b => b.items.push(row));
+  const phone = new Phone(store);
+  const grant = { fingerprint: "F".repeat(20), projects: [project.id], assignments: true };
+  phone.configure({ previous: null, set: grant });
+  const sent = [];
+  const save = patch => store.transaction(b => apply(b, { revision: b.accessRevision, ...patch }, {}, store));
+  const mode = (mode, allowed = []) => save({ action: "projectAccess", projectId: project.id,
+    access: { mode, allowed, publish: false, actions: false } });
+  const global = enabled => save({ action: "agentTools", enabled });
+  const list = async () => ({ entries: [{ agent }], pageInfo: {} });
+  phone.api = { agents: { list, ref: () => ({ refresh: async () => ({ agent }), send: async msg => sent.push(msg) }) } };
+  const snapshot = () => JSON.parse(readFileSync(join(store.dir, "phone/snapshot.json")));
+  const change = { action: "assign", projectId: project.id, id: row.id, revision: 1, agentId: agent.id };
+  const assign = async () => {
+    const id = randomUUID();
+    writeFileSync(join(store.dir, "phone/edit.json"), JSON.stringify({
+      id, change, version: snapshot().version, expires: Date.now() + 5000,
+    }), { mode: 0o600 });
+    await phone.sync();
+    assert.equal(snapshot().receipt.id, id);
+    return snapshot().receipt.ok;
+  };
+  await phone.sync();
+  assert.deepEqual(snapshot().board.projects[0].agents.map(a => a.id), [agent.id]);
+  t.mock.method(console, "error", () => {});
+  for (const disable of [() => mode("disabled"), () => mode("read"), () => mode("restricted", ["complete"]),
+    () => mode("restricted", ["list", "progress"]), () => global(false)]) {
+    await disable();
+    assert.equal(await assign(), false);
+    assert.deepEqual(snapshot().board.projects[0].agents, []);
+    assert.equal(snapshot().board.items[0].revision, 1);
+    assert.deepEqual(phone.configure({}).access, grant);
+    await global(true);
+    await mode("full");
+    await phone.sync();
+    assert.equal(snapshot().board.projects[0].agents.length, 1);
+  }
+  phone.api.agents.list = async () => { await global(false); return list(); };
+  await phone.sync();
+  assert.deepEqual(snapshot().board.projects[0].agents, []);
+  assert.deepEqual(sent, []);
+  phone.api.agents.list = list;
+  await global(true);
+  await mode("restricted", ["list", "complete"]);
+  await phone.sync();
+  assert.equal(await assign(), true);
+  assert.equal(sent.length, 1);
+  assert(!sent[0].includes("Use ask"));
+  assert(!existsSync(join(store.dir, "switchboard")));
 });

@@ -34,7 +34,7 @@ export function PhoneAccess({ projects }: { projects: Project[] }) {
         <Ink>Open /dispatch/ on your paired hub. Sign in with the master passkey and enter the phone fingerprint here.</Ink>
         <Field accessibilityLabel="Phone fingerprint" placeholder="Phone fingerprint" value={fingerprint}
           autoCorrect={false} onChangeText={text => setKey(text.toUpperCase().replace(/[\s-]/g, ""))} />
-        <Ink muted>Allow this phone to read and edit selected projects, including history. Saving replaces any previous phone.</Ink>
+        <Ink muted>Allow this phone to read and edit selected projects, including history. Saving replaces any previous phone. Switchboard inbox sharing stays unchanged.</Ink>
         <View style={{ ...row, flexWrap: "wrap" }}>
           {projects.map(p => <Button key={p.id} label={p.name} selected={ids.includes(p.id)}
             icon={ids.includes(p.id) ? "Check" : "Plus"} onPress={() =>
@@ -42,6 +42,7 @@ export function PhoneAccess({ projects }: { projects: Project[] }) {
         </View>
         <Button label="Allow existing agent assignments" selected={assignments}
           icon={assignments ? "Check" : "Plus"} onPress={() => enable(!assignments)} />
+        {assignments && <Ink muted>Assignments also require List tasks and Complete in Project access.</Ink>}
         <Button primary label="Authorize phone" disabled={!ids.length || !/^[0-9A-F]{20}$/.test(fingerprint)}
           onPress={() => save({ fingerprint, projects: ids, assignments })} />
         {previous && <Button label="Revoke phone" outlined onPress={() => save(null)} />}

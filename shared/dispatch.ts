@@ -1,5 +1,6 @@
 import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
+import { access } from "./access";
 import { launch } from "./launch";
 import { mark, projectIcon, taskStyle } from "./visuals";
 
@@ -10,7 +11,7 @@ export const note = singleLine.max(240);
 export const reason = z.enum(["risk", "ambiguous"]);
 export const status = z.enum(["inbox", "todo", "working", "decision", "watching", "done"]);
 export const project = z.object({
-  id, name: z.string(), roots: z.array(z.string()),
+  id, name: z.string(), roots: z.array(z.string()), access: access.optional(),
   icon: projectIcon.optional(), agentIcon: mark.optional(), iconRevision: z.number().int().nonnegative().optional(),
 });
 export const item = z.object({
@@ -23,7 +24,9 @@ export const item = z.object({
   review: z.object({ author: z.string(), head: z.string(), change: z.string(), risks: z.array(z.string()) }).optional(),
   history: z.array(z.object({ at: z.string(), actor: z.string(), text: z.string() })),
 });
+const accessRevision = z.number().int().nonnegative();
 export const board = z.object({
+  agentTools: z.boolean().default(true), accessRevision: accessRevision.default(0),
   projects: z.array(project), items: z.array(item),
   patch: z.object({
     lastRun: z.string().nullable(), repos: z.number().int(),
@@ -33,6 +36,8 @@ export const board = z.object({
 });
 const target = z.object({ id, revision: z.number().int().positive() });
 export const change = z.discriminatedUnion("action", [
+  z.strictObject({ action: z.literal("agentTools"), revision: accessRevision, enabled: z.boolean() }),
+  z.strictObject({ action: z.literal("projectAccess"), revision: accessRevision, projectId: id, access }),
   z.object({ action: z.literal("create"), projectId: id, title, summary: note.optional(), ...taskStyle.shape }),
   z.object({ action: z.literal("projectIcon"), projectId: id, revision: z.number().int().nonnegative(), icon: projectIcon.nullable() }),
   z.object({ action: z.literal("project"), name: singleLine.max(40), root: z.string().trim().min(1).max(500) }),
