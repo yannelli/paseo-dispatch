@@ -19,13 +19,16 @@ const edit = z.discriminatedUnion("action", [
     replaceAgentId: id.optional(), note: note.optional() }),
 ]);
 
-export async function phoneBoard(store: Store, grant: Access, api?: Api) {
-  const board = await store.transaction();
-  const projects = await Promise.all(board.projects.filter(p => grant.projects.includes(p.id))
-    .map(async ({ id, name, icon, agentIcon }) => ({
-      id, name, icon: icon ?? agentIcon,
-      agents: grant.assignments && api ? (await candidates(api, store, id)).filter(a => a.id !== "new") : [],
-    })));
+export async function phoneAgents(store: Store, grant: Access, api?: Api) {
+  if (!grant.assignments || !api || !store.connected.size) return {};
+  const entries = await Promise.all(grant.projects.map(async id =>
+    [id, (await candidates(api, store, id)).filter(a => a.id !== "new")] as const));
+  return Object.fromEntries(entries);
+}
+
+export function phoneBoard(board: Board, grant: Access, agents: Awaited<ReturnType<typeof phoneAgents>>) {
+  const projects = board.projects.filter(p => grant.projects.includes(p.id))
+    .map(({ id, name, icon, agentIcon }) => ({ id, name, icon: icon ?? agentIcon, agents: agents[id] ?? [] }));
   const items = board.items.filter(i => grant.projects.includes(i.projectId)).map(item => ({
     ...item, stale: item.source === "patch" && board.patch.stale,
     url: item.url && /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/\w+\/\d+$/.test(item.url) ? item.url : null,

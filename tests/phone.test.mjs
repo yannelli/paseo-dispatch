@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -27,6 +27,13 @@ test("phone sync is opt-in, scoped, revision checked and revocable", async t => 
   phone.configure({ previous: null, set: grant });
   await phone.sync();
   const { version, board } = read();
+  const stamp = statSync(path, { bigint: true }).mtimeNs;
+  const original = store.read().items;
+  original.filter = assert.fail;
+  try { await phone.sync(); }
+  finally { delete original.filter; }
+  assert.equal(statSync(path, { bigint: true }).mtimeNs, stamp);
+  assert.equal(read().version, version);
   assert.equal(board.projects.length, 1);
   assert(!JSON.stringify(board).includes(home));
   assert.equal(board.items.length, 1);
@@ -59,6 +66,7 @@ test("phone sync is opt-in, scoped, revision checked and revocable", async t => 
   assert.equal(store.read().items.length, 3);
   assert.throws(() => phone.configure({ previous: null, set: grant }));
   phone.configure({ previous: grant, set: null });
+  assert(!existsSync(join(store.dir, "phone", "lease.json")));
   await new Phone(store).sync();
   assert(!existsSync(path));
 });

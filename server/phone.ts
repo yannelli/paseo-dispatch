@@ -4,7 +4,8 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, uti
 import { join } from "node:path";
 import { z } from "zod";
 import { access, type Access } from "../shared/phone";
-import { phoneBoard, phoneEdit } from "./phone-board";
+import type { Board } from "../shared/dispatch";
+import { phoneAgents, phoneBoard, phoneEdit } from "./phone-board";
 import type { Store } from "./store";
 
 const request = z.strictObject({
@@ -35,6 +36,8 @@ export class Phone {
   private readonly settings: string;
   private readonly snapshot: string;
   private readonly edit: string;
+  private readonly lease: string;
+  private source?: { items: Board["items"]; projects: Board["projects"]; stale: boolean; agents: string };
   private grant: Access | null = null;
   private applying = false;
   private version = "";
@@ -47,6 +50,7 @@ export class Phone {
     this.dir = join(store.dir, "phone");
     this.settings = join(this.dir, "access.json");
     this.snapshot = join(this.dir, "snapshot.json");
+    this.lease = join(this.dir, "lease.json");
     this.edit = join(this.dir, "edit.json");
     if (existsSync(this.dir)) {
       this.check();
@@ -64,7 +68,9 @@ export class Phone {
 
   private clear(): void {
     this.version = this.last = "";
+    this.source = undefined;
     this.receipt = undefined;
+    rmSync(this.lease, { force: true });
     rmSync(this.snapshot, { force: true });
     rmSync(this.edit, { force: true });
   }
@@ -116,18 +122,31 @@ export class Phone {
       if (grant !== this.grant || this.stopped) return;
       this.receipt = { id: input.id, ok };
     }
-    const board = await phoneBoard(this.store, grant, this.api);
+    const local = await this.store.transaction();
+    const agents = await phoneAgents(this.store, grant, this.api);
     if (grant !== this.grant || this.stopped) return;
-    const data = JSON.stringify(board);
-    if (this.version && this.last === data && existsSync(this.snapshot)) {
-      const now = new Date();
-      utimesSync(this.snapshot, now, now);
-      return;
+    // Store replaces both arrays on commit. Patch staleness can change in place.
+    const source = { items: local.items, projects: local.projects, stale: local.patch.stale, agents: JSON.stringify(agents) };
+    const prior = this.source;
+    const missing = !this.version || !existsSync(this.snapshot) || !existsSync(this.lease);
+    if (missing || prior?.items !== source.items || prior.projects !== source.projects ||
+        prior.stale !== source.stale || prior.agents !== source.agents) {
+      const board = phoneBoard(local, grant, agents);
+      const data = JSON.stringify(board);
+      if (missing || this.last !== data) {
+        const version = randomUUID();
+        const marker = { fingerprint: grant.fingerprint, version };
+        write(this.snapshot, { ...marker, board, receipt: this.receipt });
+        write(this.lease, marker);
+        this.version = version;
+        this.last = data;
+        this.source = source;
+        return;
+      }
+      this.source = source;
     }
-    const version = randomUUID();
-    write(this.snapshot, { fingerprint: grant.fingerprint, version, board, receipt: this.receipt });
-    this.version = version;
-    this.last = data;
+    const now = new Date();
+    utimesSync(this.lease, now, now);
   }
 
   start(): () => void {
